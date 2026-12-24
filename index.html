@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101619" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'" />
+    <title>Plain Terminal</title>
+  </head>
+  <body>
+    <main class="window" aria-label="Plain Terminal">
+      <header class="titlebar">
+        <div class="brand"><span class="brand-icon" aria-hidden="true">›_</span><span>Plain Terminal</span></div>
+
+      </header>
+      <div class="tabbar">
+        <div id="tabs" class="tabs" role="tablist" aria-label="终端会话"></div>
+        <div class="tab-actions">
+          <button id="add-tab" class="icon-button" type="button" title="新建 PowerShell 标签页 (Ctrl+Shift+T)" aria-label="新建 PowerShell 标签页">＋</button>
+          <button id="profiles-button" class="icon-button" type="button" aria-expanded="false" aria-controls="profiles" title="选择 Shell" aria-label="选择 Shell"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div id="profiles" class="profiles" hidden>
+            <span class="menu-heading">新建会话</span>
+            <button type="button" data-shell="powershell"><span class="shell-icon powershell" aria-hidden="true">›_</span>PowerShell</button>
+            <button type="button" data-shell="cmd"><span class="shell-icon cmd" aria-hidden="true">›_</span>命令提示符</button>
+            <button type="button" data-shell="ubuntu"><span class="shell-icon" aria-hidden="true">⌁</span>Ubuntu · WSL</button>
+          </div>
+        </div>
+      </div>
+      <section id="terminal" class="terminal" role="tabpanel" aria-label="终端会话"></section>
+      <footer class="statusbar">
+        <span><span class="status-dot" aria-hidden="true"></span>本地终端</span>
+        <span class="status-details"><span id="session-status" aria-live="polite"></span><span class="status-divider" aria-hidden="true"></span><span>本地 PTY</span></span>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+appId: com.plainterminal.app
+productName: Plain Terminal
+copyright: Copyright © 2026 Plain Terminal
+asar: true
+files:
+  - dist/**
+  - electron-main.cjs
+  - preload.cjs
+  - windows-pty.cjs
+  - node_modules/node-pty/**
+  - package.json
+directories:
+  output: release
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Plain-Terminal-${version}-win-x64.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+npmRebuild: false
+asarUnpack:
+  - node_modules/node-pty/**
