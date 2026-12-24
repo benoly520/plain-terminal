@@ -16,6 +16,7 @@ function closeAll() { for (const id of sessions.keys()) closeSession(id); }
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1220, height: 780, minWidth: 720, minHeight: 450,
+    transparent: true,
     backgroundColor: '#00000000', backgroundMaterial: 'acrylic',
     title: 'Plain Terminal', titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#00000000', symbolColor: '#d7e5e4', height: 42 },

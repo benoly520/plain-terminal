@@ -55,8 +55,9 @@ button, input { font: inherit; }
 
 body { background: transparent; }
 body::before, body::after { display: none; }
-.window { border-radius: 0; background: rgba(15, 26, 28, .60); backdrop-filter: none; }
-.terminal { background: rgba(5, 12, 15, .32); }
+.window { border-radius: 0; background: rgba(15, 26, 28, .28); backdrop-filter: blur(25px) saturate(135%); }
+.terminal { background: rgba(5, 12, 15, .10); }
+.xterm, .xterm-viewport, .xterm-screen { background-color: transparent !important; }
 .tabs { overflow-x: auto; scrollbar-width: none; }
 .tab { flex-shrink: 0; }
 .titlebar { padding-right: 150px; flex-shrink: 0; }
