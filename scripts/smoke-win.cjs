@@ -1,9 +1,9 @@
 const assert = require('node:assert/strict');
-const { spawnSession } = require('../windows-pty.cjs');
+const { spawnSession, listWslDistributions } = require('../windows-pty.cjs');
 
-async function check(profile, command, expected) {
+async function check(profile, command, expected, distro) {
   await new Promise((resolve, reject) => {
-    const term = spawnSession(profile, 100, 28);
+    const term = spawnSession(profile, 100, 28, distro);
     let output = '';
     const timer = setTimeout(() => {
       try { term.kill(); } catch { /* already exited */ }
@@ -25,5 +25,7 @@ async function check(profile, command, expected) {
 (async () => {
   await check('powershell', "Write-Output (123 * 456)", /56088/);
   await check('cmd', 'set /a 123*456', /56088/);
-  await check('ubuntu', 'printf "CHECK=%s\\n" "$((123*456))"; cat /etc/os-release', /CHECK=56088[\s\S]*ID=ubuntu/);
+  const ubuntu = (await listWslDistributions()).find(item => item.distro === 'Ubuntu');
+  if (!ubuntu) { console.log('SKIP WSL smoke test (Ubuntu is not registered)'); return; }
+  await check('wsl', 'printf "CHECK=%s\\n" "$((123*456))"; cat /etc/os-release', /CHECK=56088[\s\S]*ID=ubuntu/, ubuntu.distro);
 })().catch(error => { console.error(error); process.exitCode = 1; });

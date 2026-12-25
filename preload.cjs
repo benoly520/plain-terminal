@@ -4,6 +4,8 @@ contextBridge.exposeInMainWorld('plainTerminal', {
   onWindowShape: callback => { ipcRenderer.on('app:window-shape', (_event, square) => callback(square)); },
   respondToQuit: approved => ipcRenderer.send('app:quit-response', approved),
   setLanguage: language => ipcRenderer.send('app:language', language),
+  startup: () => ipcRenderer.invoke('app:startup'),
+  openAdministrator: profile => ipcRenderer.invoke('app:open-administrator', profile),
   createSession: options => ipcRenderer.invoke('session:create', options),
   write: (id, data) => ipcRenderer.send('session:input', { id, data }),
   resize: (id, cols, rows) => ipcRenderer.send('session:resize', { id, cols, rows }),

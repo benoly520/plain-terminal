@@ -10,6 +10,7 @@ files:
   - window-shadow.cjs
   - window-shadow.html
   - windows-pty.cjs
+  - windows-elevation.cjs
   - node_modules/node-pty/**
   - package.json
 directories:

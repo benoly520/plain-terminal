@@ -35,7 +35,7 @@ button, input { font: inherit; }
 .tab-actions { position: relative; display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .icon-button { display: grid; place-items: center; width: 30px; height: 26px; color: #a9c1bd; border: 0; border-radius: 7px; background: transparent; cursor: pointer; }
 .icon-button:hover { color: var(--accent); background: #91d8ca18; }
-.profiles { position: absolute; z-index: 10; top: calc(100% + 4px); right: 0; width: 190px; padding: 7px; background: rgba(19, 34, 35, .95); border: 1px solid #b5e8dc2b; border-radius: 9px; box-shadow: 0 16px 35px #0009; backdrop-filter: blur(18px); }
+.profiles { position: absolute; z-index: 10; top: calc(100% + 4px); right: 0; width: 230px; max-height: calc(100vh - 108px); overflow-y: auto; padding: 7px; background: rgba(19, 34, 35, .95); border: 1px solid #b5e8dc2b; border-radius: 9px; box-shadow: 0 16px 35px #0009; backdrop-filter: blur(18px); }
 .profiles button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 9px; color: var(--ink); font-size: 12px; text-align: left; border: 0; border-radius: 5px; background: transparent; cursor: pointer; }
 .profiles button:hover { background: #91d8ca18; }
 .menu-heading { display: block; padding: 5px 9px 7px; color: var(--faint); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
@@ -139,3 +139,29 @@ button, input { font: inherit; }
 .settings-body { min-height: 0; overflow-y: auto; padding: 14px 20px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent; }
 #settings-dialog .settings-actions { margin: 0; padding: 12px 20px; border-top: 1px solid var(--line); align-items: center; flex-wrap: wrap; }
 .settings-commit-actions { display: flex; gap: 8px; margin-left: auto; }
+
+.admin-profiles { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+#admin-badge { color: #f2ce8b; border: 1px solid currentColor; border-radius: 4px; padding: 1px 5px; font-size: 10px; }
+
+.wsl-profiles { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.wsl-profiles .shell-icon { flex: none; }
+.wsl-default { margin-left: auto; color: var(--accent); font-size: 10px; }
+.wsl-name { min-width: 0; overflow-wrap: anywhere; }
+.wsl-notice { display: block; padding: 6px 9px; color: var(--muted); font-size: 11px; }
+
+.history-menu { position: absolute; z-index: 30; top: calc(100% + 4px); right: 45px; width: 280px; max-height: calc(100vh - 108px); overflow-y: auto; padding: 7px; background: rgb(var(--popup) / .97); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 16px 35px #0009; }
+.history-row { display: flex; align-items: center; gap: 2px; }
+.history-menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 9px; color: var(--ink); text-align: left; border: 0; border-radius: 5px; background: transparent; cursor: pointer; }
+.history-menu button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.history-item-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.history-distro { font-size: 12px; } .history-path { color: var(--muted); font: 11px monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-menu .history-open { flex: 1; min-width: 0; }
+.history-menu .shell-icon { flex: none; }
+.history-menu .history-remove { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; color: var(--muted); font-size: 16px; }
+.history-empty { display: block; padding: 8px 9px; color: var(--muted); font-size: 12px; }
+
+.wsl-menu-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wsl-menu-heading .menu-heading { flex: 1; }
+.wsl-refresh { flex: none; width: 24px !important; height: 24px; padding: 0 !important; color: var(--muted) !important; font-size: 16px !important; text-align: center !important; }
+.wsl-refresh:hover { color: var(--accent) !important; }
+.wsl-profiles[aria-busy="true"] .wsl-refresh { opacity: .5; }

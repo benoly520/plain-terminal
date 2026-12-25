@@ -8,18 +8,110 @@ window.plainTerminal.onWindowShape(square => document.documentElement.classList.
 
 document.querySelector('#app-version')!.textContent = `v${__APP_VERSION__}`;
 
-type Profile = 'powershell' | 'cmd' | 'ubuntu';
-interface Session { id: string; profile: Profile; terminal: Terminal; pane: HTMLDivElement; fit: FitAddon; pid?: number; exited: boolean; }
+type Profile = 'powershell' | 'cmd' | 'wsl';
+interface Session { id: string; profile: Profile; distro?: string; terminal: Terminal; pane: HTMLDivElement; fit: FitAddon; pid?: number; exited: boolean; hasInput?: boolean; }
 
-const badges: Record<Profile, string> = { powershell: 'PS', cmd: 'C:', ubuntu: '⌁' };
+const badges: Record<Profile, string> = { powershell: 'PS', cmd: 'C:', wsl: '⌁' };
 let activeId = '';
 const sessions = new Map<string, Session>();
 const tabs = document.querySelector<HTMLDivElement>('#tabs')!;
+const wslProfiles = document.querySelector<HTMLDivElement>('#wsl-profiles')!;
 const terminalHost = document.querySelector<HTMLDivElement>('#terminal')!;
 const profilesMenu = document.querySelector<HTMLDivElement>('#profiles')!;
 const status = document.querySelector<HTMLSpanElement>('#session-status')!;
 const addButton = document.querySelector<HTMLButtonElement>('#add-tab')!;
 const profileButton = document.querySelector<HTMLButtonElement>('#profiles-button')!;
+const historyButton = document.querySelector<HTMLButtonElement>('#history-button')!;
+const historyMenu = document.querySelector<HTMLDivElement>('#history-menu')!;
+const historyKey = 'plain-terminal.wsl-history';
+interface DirectoryHistory { distro: string; cwd: string }
+const historyLimit = 30;
+const validDirectory = (value: unknown): value is string => typeof value === 'string' &&
+  value.startsWith('/') && value.length <= 4096 && !/[\x00-\x1f\x7f]/.test(value);
+const sameDirectory = (a: DirectoryHistory, b: DirectoryHistory) => a.distro === b.distro && a.cwd === b.cwd;
+function loadHistory(): DirectoryHistory[] {
+  try {
+    const data = JSON.parse(localStorage.getItem(historyKey) ?? '[]');
+    if (!Array.isArray(data)) return [];
+    const entries: DirectoryHistory[] = [];
+    for (const item of data) {
+      if (typeof item?.distro !== 'string' || !item.distro || !validDirectory(item?.cwd)) continue;
+      const entry = { distro: item.distro, cwd: item.cwd };
+      if (!entries.some(other => sameDirectory(other, entry))) entries.push(entry);
+      if (entries.length === historyLimit) break;
+    }
+    return entries;
+  } catch { return []; }
+}
+let directoryHistory = loadHistory();
+function saveHistory() {
+  try { localStorage.setItem(historyKey, JSON.stringify(directoryHistory)); }
+  catch (error) { console.warn('Could not save WSL directory history', error); }
+}
+function addHistory(entry: DirectoryHistory) {
+  if (directoryHistory[0] && sameDirectory(directoryHistory[0], entry)) return;
+  directoryHistory = [entry, ...directoryHistory.filter(item => !sameDirectory(item, entry))].slice(0, historyLimit);
+  saveHistory();
+}
+function parseOsc7(data: string): string | undefined {
+  // The local Bash hook emits hostless URIs; ignore host-qualified reports (e.g. SSH).
+  if (!data.startsWith('file:///') || data.length > 16384) return;
+  try {
+    const cwd = decodeURIComponent(data.slice('file://'.length));
+    if (validDirectory(cwd)) return cwd;
+  } catch { /* Ignore invalid reports. */ }
+}
+function setMenu(menu: HTMLElement, trigger: HTMLButtonElement, open: boolean) {
+  menu.hidden = !open;
+  trigger.ariaExpanded = String(open);
+}
+function renderHistory() {
+  const heading = document.createElement('span');
+  heading.className = 'menu-heading';
+  heading.dataset.i18n = 'history';
+  heading.textContent = t('history');
+  historyMenu.replaceChildren(heading);
+  if (!directoryHistory.length) {
+    const empty = document.createElement('span');
+    empty.className = 'history-empty';
+    empty.dataset.i18n = 'historyEmpty';
+    empty.textContent = t('historyEmpty');
+    historyMenu.append(empty);
+    return;
+  }
+  for (const entry of directoryHistory) {
+    const row = document.createElement('div');
+    row.className = 'history-row';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'history-open';
+    open.title = `${entry.distro} — ${entry.cwd}`;
+    open.innerHTML = '<span class="shell-icon" aria-hidden="true"></span><span class="history-item-copy"><span class="history-distro"></span><span class="history-path"></span></span>';
+    open.querySelector('.shell-icon')!.textContent = badges.wsl;
+    open.querySelector('.history-distro')!.textContent = entry.distro;
+    open.querySelector('.history-path')!.textContent = entry.cwd;
+    open.addEventListener('click', () => {
+      setMenu(historyMenu, historyButton, false);
+      void createSession('wsl', entry.distro, entry.cwd);
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'history-remove';
+    remove.textContent = '×';
+    remove.title = t('removeHistory');
+    remove.ariaLabel = `${remove.title}: ${entry.distro} — ${entry.cwd}`;
+    remove.addEventListener('click', () => {
+      directoryHistory = directoryHistory.filter(item => !sameDirectory(item, entry));
+      saveHistory();
+      const next = row.nextElementSibling ?? row.previousElementSibling;
+      row.remove();
+      if (!historyMenu.querySelector('.history-row')) renderHistory();
+      (next?.querySelector<HTMLButtonElement>('.history-remove') ?? historyButton).focus();
+    });
+    row.append(open, remove);
+    historyMenu.append(row);
+  }
+}
 let fitFrame: number | undefined;
 const settingsDialog = initSettings(({ language, theme, font }) => {
   if (language) updateTabs();
@@ -40,17 +132,20 @@ function scheduleFit() {
     active()?.fit.fit();
   });
 }
+function sessionTitle(session: Session) { return session.distro ?? t(session.profile); }
 function updateTabs() {
   tabs.replaceChildren(...[...sessions.values()].map(session => {
     const button = document.createElement('button'); button.className = `tab ${session.id === activeId ? 'active' : ''}`; button.type = 'button'; button.role = 'tab'; button.ariaSelected = String(session.id === activeId);
-    button.innerHTML = `<span class="tab-glyph">${badges[session.profile]}</span><span class="tab-title">${t(session.profile)}</span><span class="tab-close" title="${t('close')}">×</span>`;
+    button.innerHTML = `<span class="tab-glyph">${badges[session.profile]}</span><span class="tab-title"></span><span class="tab-close" title="${t('close')}">×</span>`;
+    const label = button.querySelector<HTMLElement>('.tab-title')!;
+    label.textContent = label.title = sessionTitle(session);
     button.addEventListener('click', event => { if (!(event.target as HTMLElement).classList.contains('tab-close')) selectSession(session.id);
       else if (session.exited) closeSession(session.id);
       else askToClose(session); });
     return button;
   }));
   const current = active();
-  status.textContent = current ? t(current.exited ? 'exited' : current.profile) : t('empty');
+  status.textContent = current ? (current.exited ? t('exited') : sessionTitle(current)) : t('empty');
 }
 function selectSession(sessionId: string) {
   activeId = sessionId; [...sessions.values()].forEach(s => s.pane.classList.toggle('terminal-hidden', s.id !== sessionId));
@@ -62,7 +157,7 @@ function askToClose(session?: Session) {
   if (confirmationPending) return;
   confirmationPending = true;
   const title = session ? t('close') : t('quit');
-  document.querySelector('#confirm-heading')!.textContent = session ? `${title} · ${t(session.profile)}` : title;
+  document.querySelector('#confirm-heading')!.textContent = session ? `${title} · ${sessionTitle(session)}` : title;
   document.querySelector('#confirm-text')!.textContent = t(session ? 'closePrompt' : 'quitPrompt');
   document.querySelector('#confirm-action')!.textContent = session ? title : t('quitAction');
   confirmation.returnValue = 'cancel';
@@ -132,37 +227,192 @@ function installClipboardShortcuts(session: Session) {
   });
 }
 
-async function createSession(profile: Profile) {
+async function createSession(profile: Profile, distro?: string, cwd?: string) {
   const sessionId = id(); const fit = new FitAddon();
   const terminal = new Terminal({ allowTransparency: true, cursorBlink: true, ...terminalFontOptions(), lineHeight: 1.25, scrollback: 10000, convertEol: false, theme: terminalTheme() });
+  if (profile === 'wsl' && distro) {
+    let lastDirectory: string | undefined;
+    terminal.parser.registerOscHandler(7, data => {
+      const reported = parseOsc7(data);
+      if (reported && reported !== lastDirectory) {
+        lastDirectory = reported;
+        addHistory({ distro, cwd: reported });
+      }
+      return true;
+    });
+  }
   terminal.loadAddon(fit);
   const pane = document.createElement('div'); pane.className = 'terminal-pane'; terminalHost.appendChild(pane); terminal.open(pane);
-  const session: Session = { id: sessionId, profile, terminal, pane, fit, exited: false }; sessions.set(sessionId, session); installClipboardShortcuts(session); selectSession(sessionId);
+  const session: Session = { id: sessionId, profile, distro, terminal, pane, fit, exited: false }; sessions.set(sessionId, session); installClipboardShortcuts(session); selectSession(sessionId);
   try {
-    const started = await window.plainTerminal.createSession({ id: sessionId, profileId: profile, cols: terminal.cols, rows: terminal.rows });
+    const started = await window.plainTerminal.createSession({ id: sessionId, profileId: profile, distro, cwd, cols: terminal.cols, rows: terminal.rows });
     if (!sessions.has(sessionId)) { window.plainTerminal.close(sessionId); return; }
     session.pid = started.pid;
-    terminal.onData(data => { if (!session.exited) window.plainTerminal.write(sessionId, data); });
+    terminal.onData(data => { if (!session.exited) { session.hasInput = true; window.plainTerminal.write(sessionId, data); } });
     terminal.onResize(({cols, rows}) => { if (!session.exited) window.plainTerminal.resize(sessionId, cols, rows); });
     if (activeId === sessionId) { fit.fit(); if (!confirmation.open && !settingsDialog.open) terminal.focus(); }
     if (!session.exited) window.plainTerminal.resize(sessionId, terminal.cols, terminal.rows);
   } catch (error) {
     if (!sessions.has(sessionId)) return;
     session.exited = true;
-    terminal.writeln(`\r\n${t('launchError')}: ${String(error)}${profile === 'ubuntu' ? `\r\n${t('wslHint')}` : ''}`);
+    if (profile === 'wsl') refreshProfiles(false, true);
+    terminal.writeln(`\r\n${t('launchError')}: ${String(error)}${profile === 'wsl' ? `\r\n${t('wslHint')}` : ''}`);
     updateTabs();
   }
 }
 window.plainTerminal.onData(({ id: sessionId, data }) => sessions.get(sessionId)?.terminal.write(data));
-window.plainTerminal.onExit(({ id: sessionId, exitCode }) => { const session = sessions.get(sessionId); if (!session) return; session.exited = true; session.terminal.write(`\r\n\x1b[90m[${t('exitCode')} ${exitCode}]\x1b[0m\r\n`); updateTabs(); });
-function toggleMenu() { profilesMenu.hidden = !profilesMenu.hidden; profileButton.ariaExpanded = String(!profilesMenu.hidden); }
+window.plainTerminal.onExit(({ id: sessionId, exitCode }) => { const session = sessions.get(sessionId); if (!session) return; session.exited = true; if (session.profile === 'wsl' && exitCode !== 0 && !session.hasInput) refreshProfiles(false, true); session.terminal.write(`\r\n\x1b[90m[${t('exitCode')} ${exitCode}]\x1b[0m\r\n`); updateTabs(); });
+let wslShellCache: ShellInfo[] = [];
+let wslLoaded = false;
+let wslListFailed = false;
+let wslRefresh: Promise<void> | undefined;
+let lastWslQuery = 0;
+const wslRefreshInterval = 60_000;
+function renderWslProfiles(shells: ShellInfo[], message?: 'wslLoading' | 'wslUnavailable') {
+  const heading = document.createElement('div');
+  heading.className = 'wsl-menu-heading';
+  const title = document.createElement('span');
+  title.className = 'menu-heading';
+  title.dataset.i18n = 'wslDistributions';
+  title.textContent = t('wslDistributions');
+  const refresh = document.createElement('button');
+  refresh.type = 'button';
+  refresh.className = 'wsl-refresh';
+  refresh.dataset.wslRefresh = 'true';
+  refresh.dataset.i18nLabel = 'wslRefresh';
+  refresh.title = t('wslRefresh');
+  refresh.ariaLabel = t('wslRefresh');
+  refresh.textContent = '↻';
+  heading.append(title, refresh);
+  wslProfiles.hidden = false;
+  wslProfiles.replaceChildren(heading);
+  if (message && !shells.length) {
+    const notice = document.createElement('span');
+    notice.className = 'wsl-notice';
+    notice.setAttribute('role', 'status');
+    notice.dataset.i18n = message;
+    notice.textContent = t(message);
+    wslProfiles.append(notice);
+    return;
+  }
+  const wsl = shells.filter(shell => shell.id === 'wsl' && shell.distro);
+  if (!wsl.length) {
+    const notice = document.createElement('span');
+    notice.className = 'wsl-notice';
+    notice.dataset.i18n = 'wslEmpty';
+    notice.textContent = t('wslEmpty');
+    wslProfiles.append(notice);
+    return;
+  }
+  for (const shell of wsl) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.dataset.shell = 'wsl'; button.dataset.distro = shell.distro;
+    const icon = document.createElement('span');
+    icon.className = 'shell-icon'; icon.textContent = badges.wsl; icon.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'wsl-name'; label.textContent = label.title = shell.name;
+    button.append(icon, label);
+    if (shell.isDefault) {
+      const marker = document.createElement('span');
+      marker.className = 'wsl-default'; marker.dataset.i18n = 'wslDefault'; marker.textContent = t('wslDefault');
+      button.append(marker);
+    }
+    wslProfiles.append(button);
+  }
+}
+function renderCachedWsl() {
+  renderWslProfiles(wslShellCache, !wslLoaded ? 'wslLoading' : wslListFailed ? 'wslUnavailable' : undefined);
+}
+function refreshProfiles(manual = false, force = false) {
+  if (wslRefresh || (!manual && !force && Date.now() - lastWslQuery < wslRefreshInterval)) return;
+  lastWslQuery = Date.now();
+  if (manual) wslProfiles.setAttribute('aria-busy', 'true');
+  wslRefresh = (async () => {
+    try {
+      const shells = await window.plainTerminal.listShells();
+      wslShellCache = shells.filter(shell => shell.id === 'wsl' && shell.distro);
+      wslListFailed = false;
+    } catch (error) {
+      wslListFailed = true;
+      console.warn('Could not list WSL distributions', error);
+      if (manual) status.textContent = t('wslUnavailable');
+    } finally {
+      const firstResult = !wslLoaded;
+      wslLoaded = true;
+      wslRefresh = undefined;
+      wslProfiles.removeAttribute('aria-busy');
+      // Background updates must not move the entries while the menu is in use.
+      if (!profilesMenu.hidden && (manual || firstResult)) {
+        const restoreFocus = document.activeElement?.matches('.wsl-refresh');
+        renderCachedWsl();
+        if (restoreFocus) wslProfiles.querySelector<HTMLButtonElement>('.wsl-refresh')?.focus();
+      }
+    }
+  })();
+}
+function toggleMenu() {
+  setMenu(historyMenu, historyButton, false);
+  if (profilesMenu.hidden) renderCachedWsl();
+  setMenu(profilesMenu, profileButton, profilesMenu.hidden);
+}
 addButton.addEventListener('click', () => createSession('powershell')); profileButton.addEventListener('click', toggleMenu);
-profilesMenu.addEventListener('click', event => { const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-shell]'); if (!target) return; createSession(target.dataset.shell as Profile); profilesMenu.hidden = true; profileButton.ariaExpanded = 'false'; });
-document.addEventListener('click', event => { if (!profilesMenu.contains(event.target as Node) && !profileButton.contains(event.target as Node)) { profilesMenu.hidden = true; profileButton.ariaExpanded = 'false'; } });
+let openingAdministrator = false;
+profilesMenu.addEventListener('click', async event => {
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-shell], [data-admin-shell], [data-wsl-refresh]');
+  if (!target) return;
+  if (target.dataset.wslRefresh === 'true') {
+    void refreshProfiles(true);
+    return;
+  }
+  profilesMenu.hidden = true; profileButton.ariaExpanded = 'false';
+  const adminProfile = target.dataset.adminShell;
+  if (adminProfile === 'powershell' || adminProfile === 'cmd') {
+    if (openingAdministrator) return; openingAdministrator = true;
+    try { if (await window.plainTerminal.openAdministrator(adminProfile) === 'failed') status.textContent = t('adminError'); }
+    catch { status.textContent = t('adminError'); } finally { openingAdministrator = false; }
+    return;
+  }
+  if (target.dataset.shell === 'powershell' || target.dataset.shell === 'cmd') void createSession(target.dataset.shell);
+  else if (target.dataset.shell === 'wsl' && target.dataset.distro) void createSession('wsl', target.dataset.distro);
+});
+historyButton.addEventListener('click', () => {
+  const open = historyMenu.hidden;
+  setMenu(profilesMenu, profileButton, false);
+  if (open) renderHistory();
+  setMenu(historyMenu, historyButton, open);
+});
+document.addEventListener('click', event => {
+  const target = event.target as Node;
+  if (!profilesMenu.contains(target) && !profileButton.contains(target)) setMenu(profilesMenu, profileButton, false);
+  if (!historyMenu.contains(target) && !historyButton.contains(target)) {
+    // A delete may have removed its button before this listener runs.
+    if (!event.composedPath().includes(historyMenu)) setMenu(historyMenu, historyButton, false);
+  }
+});
 window.addEventListener('resize', scheduleFit);
 document.addEventListener('keydown', event => {
   if (settingsDialog.open || confirmation.open) return;
+  if (event.key === 'Escape' && !historyMenu.hidden) {
+    event.preventDefault();
+    setMenu(historyMenu, historyButton, false);
+    historyButton.focus();
+    return;
+  }
   if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 't') { event.preventDefault(); createSession('powershell'); return; }
   if (event.ctrlKey && event.key === 'Tab') { event.preventDefault(); const ids = [...sessions.keys()]; if (ids.length) selectSession(ids[(ids.indexOf(activeId) + 1) % ids.length]!); return; }
 });
-createSession('powershell');
+async function start() {
+  try {
+    const startup = await window.plainTerminal.startup();
+    document.querySelector<HTMLElement>('#admin-profiles')!.hidden = !startup.allowElevation;
+    document.querySelector<HTMLElement>('#admin-badge')!.hidden = !startup.administrator;
+    refreshProfiles();
+    window.setInterval(() => { if (!document.hidden) refreshProfiles(); }, wslRefreshInterval);
+    window.addEventListener('focus', () => refreshProfiles());
+    await createSession(startup.profile);
+  } catch (error) {
+    status.textContent = t('launchError');
+    console.error(error);
+  }
+}
+void start();

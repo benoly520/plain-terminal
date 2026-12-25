@@ -1,9 +1,15 @@
-const { app, BrowserWindow, ipcMain, nativeTheme, clipboard, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme, clipboard, screen, dialog } = require('electron');
 const path = require('node:path');
-const { spawnSession } = require('./windows-pty.cjs');
+const fs = require('node:fs');
+const os = require('node:os');
+const { isAdministrator, launchAdministrator, startupProfile } = require('./windows-elevation.cjs');
+const { spawnSession, listShells, listWslDistributions, isWslDirectory } = require('./windows-pty.cjs');
 const { roundedWindowRegion } = require('./window-shape.cjs');
 const { attachWindowShadow } = require('./window-shadow.cjs');
 let mainWindow;
+let administrator = false;
+let elevationPending = false;
+let adminProfileDirectory;
 let language = 'en';
 let awaitingQuit = false;
 let quitApproved = false;
@@ -26,7 +32,7 @@ function createWindow() {
     hasShadow: false,
     // Keep the compositor transparent in every state so the CSS slider controls the backdrop.
     backgroundColor: '#00000000', backgroundMaterial: 'none',
-    title: 'Plain Terminal', titleBarStyle: 'hidden',
+    title: administrator ? 'Plain Terminal (Administrator)' : 'Plain Terminal', titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#00000000', symbolColor: '#d7e5e4', height: 32 },
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -78,11 +84,20 @@ ipcMain.on('app:quit-response', (event, approved) => {
     mainWindow.close();
   }
 });
-ipcMain.handle('session:create', (event, options) => {
+ipcMain.handle('session:create', async (event, options) => {
   if (!trusted(event)) throw new Error('Invalid sender');
-  const { id, profileId, cols, rows } = options || {};
+  const { id, profileId, distro, cwd, cols, rows } = options || {};
   if (typeof id !== 'string' || id.length > 100 || sessions.has(id) || !validSize(cols, rows) || sessions.size >= 64) throw new Error('无效的会话参数或会话数量已达上限。');
-  const term = spawnSession(profileId, cols, rows);
+  if (profileId === 'wsl') {
+    if (typeof distro !== 'string' || (cwd !== undefined && !isWslDirectory(cwd))) throw new Error('Invalid WSL session.');
+    if (cwd !== undefined) {
+      const distributions = await listWslDistributions();
+      if (!trusted(event)) throw new Error('Invalid sender');
+      if (!distributions.some(item => item.distro === distro)) throw new Error('The WSL distribution is no longer registered.');
+      if (typeof id !== 'string' || id.length > 100 || sessions.has(id) || !validSize(cols, rows) || sessions.size >= 64) throw new Error('无效的会话参数或会话数量已达上限。');
+    }
+  }
+  const term = spawnSession(profileId, cols, rows, distro, cwd);
   sessions.set(id, term);
   term.onData(data => { if (sessions.get(id) === term) send('pty:data', { id, data }); });
   term.onExit(({ exitCode, signal }) => { if (sessions.get(id) === term) { sessions.delete(id); send('pty:exit', { id, exitCode, signal }); } });
@@ -97,13 +112,61 @@ ipcMain.on('session:resize', (event, value) => {
   try { sessions.get(value.id)?.resize(value.cols, value.rows); } catch (error) { console.error('PTY resize:', error.message); }
 });
 ipcMain.on('session:close', (event, value) => { if (trusted(event)) closeSession(value?.id); });
-ipcMain.handle('shell:list', () => [{ id: 'powershell', name: 'PowerShell' }, { id: 'cmd', name: language === 'zh-CN' ? '命令提示符' : 'CMD' }, { id: 'ubuntu', name: 'Ubuntu · WSL' }]);
+ipcMain.handle('shell:list', event => { if (!trusted(event)) throw new Error('Invalid sender'); return listShells(); });
 ipcMain.on('app:language', (event, value) => {
   if (trusted(event) && (value === 'en' || value === 'zh-CN')) language = value;
+});
+ipcMain.handle('app:startup', event => {
+  if (!trusted(event)) throw new Error('Invalid sender');
+  return {
+    administrator,
+    allowElevation: process.platform === 'win32' && app.isPackaged && !administrator,
+    profile: administrator ? startupProfile(process.argv.slice(1)) : 'powershell',
+  };
+});
+ipcMain.handle('app:open-administrator', async (event, profile) => {
+  if (!trusted(event) || !app.isPackaged || process.platform !== 'win32' || administrator || elevationPending || (profile !== 'powershell' && profile !== 'cmd')) return 'failed';
+  elevationPending = true;
+  try {
+    return await launchAdministrator(process.execPath, profile);
+  } catch (error) {
+    console.error('Administrator launch:', error.message);
+    return 'failed';
+  } finally {
+    elevationPending = false;
+  }
 });
 ipcMain.handle('app:platform', () => process.platform);
 ipcMain.handle('clipboard:read', event => trusted(event) ? clipboard.readText() : '');
 ipcMain.on('clipboard:write', (event, text) => { if (trusted(event) && typeof text === 'string' && text.length <= 1048576) clipboard.writeText(text); });
-app.whenReady().then(() => { nativeTheme.themeSource = 'dark'; createWindow(); });
+// Configure Electron paths before app readiness and before creating any WebContents.
+let startupError;
+try {
+  administrator = isAdministrator();
+  if (!administrator && process.argv.some(arg => arg.startsWith('--admin-shell='))) {
+    throw new Error('The administrator session was not granted administrator privileges.');
+  }
+  if (administrator) {
+    adminProfileDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'plain-terminal-admin-'));
+    app.setPath('userData', adminProfileDirectory);
+    app.setPath('sessionData', adminProfileDirectory);
+  }
+} catch (error) {
+  startupError = error;
+}
+app.whenReady().then(() => {
+  if (startupError) {
+    dialog.showErrorBox('Plain Terminal', startupError.message);
+    app.quit();
+    return;
+  }
+  nativeTheme.themeSource = 'dark';
+  createWindow();
+});
+app.on('quit', () => {
+  if (!adminProfileDirectory) return;
+  try { fs.rmSync(adminProfileDirectory, { recursive: true, force: true }); }
+  catch (error) { console.warn('Temporary profile cleanup:', error.message); }
+});
 app.on('will-quit', closeAll);
 app.on('window-all-closed', () => app.quit());

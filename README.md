@@ -1,16 +1,20 @@
 # Plain Terminal
 
-Windows 11 x64 的独立桌面终端应用。用户主动打开 Plain Terminal，在顶部标签页中运行本机 PowerShell、cmd 或 WSL 2 Ubuntu。
+Windows 11 x64 的独立桌面终端应用。用户主动打开 Plain Terminal，在顶部标签页中运行本机 PowerShell、cmd 或本机已注册的 WSL 发行版。
 
 ## 当前能力
 
 - Electron 桌面窗口，HTML/CSS/TypeScript 界面；不使用第三方 UI 组件库。
 - xterm.js 终端渲染和 node-pty ConPTY 真实伪终端。
-- PowerShell、命令提示符、Ubuntu · WSL 三种会话。
+- PowerShell、命令提示符及本机 WSL 会话；Windows 打包版可通过 UAC 在独立管理员窗口打开 PowerShell 或 CMD。管理员窗口内会话均继承高权限，设置独立且临时保存。
 - 顶部标签页、创建/关闭/切换会话、窗口尺寸同步。
 - 普通窗口采用可调的半透明圆角背景和柔和外框阴影；最大化或全屏时仍可调节背景不透明度。
 - `Ctrl+V` / `Ctrl+Shift+V` 粘贴，选中文本后 `Ctrl+Shift+C` 或 `Ctrl+C` 复制（无选区时 `Ctrl+C` 保留终端中断行为），右键也可复制/粘贴；终端区域支持鼠标拖选；在启用了鼠标捕获的程序里（如开启鼠标模式的 tmux），按住 `Shift` 再拖选。粘贴含换行的文本前会提示确认。
 - `Ctrl+Shift+T` 新建 PowerShell，`Ctrl+Tab` 切换会话。
+
+## 最近会话
+
+点击顶部时钟图标查看最近 30 个 WSL 目录。Bash 会在提示符处自动报告当前目录，不改写 `.bashrc`。历史仅保存在本机，不记录命令或输出。点击条目在新标签打开对应发行版和目录，点击 × 删除该条记录。
 
 ## 外观和语言
 
@@ -23,7 +27,7 @@ npm ci
 npm start
 ```
 
-需要 Windows 版 Node.js 22.12 或更新版本（建议 24 LTS）。必须在 Windows 11 x64 上运行桌面程序，且需要已安装 PowerShell/cmd。Ubuntu 标签要求 WSL 2 中存在名为 `Ubuntu` 的发行版，可用 `wsl --list --verbose` 检查。
+需要 Windows 版 Node.js 22.12 或更新版本（建议 24 LTS）。必须在 Windows 11 x64 上运行桌面程序，且需要已安装 PowerShell/cmd。应用启动时后台读取并缓存本机已注册的 WSL 发行版；菜单内提供手动刷新按钮，每个发行版都有同名入口；系统默认项会标记，已停止或 Docker 注册的发行版也会列出。可用 `wsl --list --verbose` 核对。
 
 开发启动（重新构建后启动）：
 
