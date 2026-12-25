@@ -3,7 +3,7 @@ import type { ITheme } from '@xterm/xterm';
 const en = {
   terminalFont: 'Terminal font', cjkFont: 'Chinese font', yahei: 'Microsoft YaHei', dengxian: 'DengXian', simsun: 'SimSun', fontSize: 'Font size', fontHint: 'Applies to terminal input and output. If a font is missing, a local fallback is used.',
   settings: 'Settings', language: 'Language', theme: 'Color theme', opacity: 'Background opacity',
-  opacityHint: '100% is opaque. Windows transparency effects must be enabled for Acrylic.',
+  opacityHint: '0% is transparent; 100% is opaque. Text and controls stay readable.',
   restore: 'Restore appearance defaults', save: 'Save', closeSettings: 'Close settings', teal: 'Deep teal', gray: 'Charcoal', blue: 'Midnight blue',
   red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', indigo: 'Indigo', purple: 'Purple', azure: 'Blue',
   custom: 'Custom', customColor: 'Custom color', hexError: 'Enter a color like #D05080.',
@@ -18,7 +18,7 @@ const en = {
 const zh: typeof en = {
   terminalFont: '终端字体', cjkFont: '中文字体', yahei: '微软雅黑', dengxian: '等线', simsun: '宋体', fontSize: '字号', fontHint: '同时应用于终端输入和输出。系统未安装所选字体时，使用本机备用字体。',
   settings: '设置', language: '界面语言', theme: '颜色主题', opacity: '背景不透明度',
-  opacityHint: '100% 表示不透明。Acrylic 磨砂效果需要开启 Windows 透明效果。',
+  opacityHint: '0% 为透明，100% 为不透明。文字和控件不受影响。',
   restore: '恢复默认外观', save: '保存', closeSettings: '关闭设置', teal: '深青', gray: '深灰', blue: '深蓝',
   red: '红', orange: '橙', yellow: '黄', green: '绿', indigo: '靛', purple: '紫', azure: '蓝',
   custom: '自定义', customColor: '自定义颜色', hexError: '请输入类似 #D05080 的颜色。',

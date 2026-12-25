@@ -8,7 +8,7 @@ Windows 11 x64 的独立桌面终端应用。用户主动打开 Plain Terminal�
 - xterm.js 终端渲染和 node-pty ConPTY 真实伪终端。
 - PowerShell、命令提示符、Ubuntu · WSL 三种会话。
 - 顶部标签页、创建/关闭/切换会话、窗口尺寸同步。
-- Windows 11 原生 Acrylic 材质 + CSS 半透明磨砂视觉。
+- 普通窗口采用可调的半透明圆角背景和柔和外框阴影；最大化或全屏时仍可调节背景不透明度。
 - `Ctrl+V` / `Ctrl+Shift+V` 粘贴，选中文本后 `Ctrl+Shift+C` 或 `Ctrl+C` 复制（无选区时 `Ctrl+C` 保留终端中断行为），右键也可复制/粘贴；终端区域支持鼠标拖选；在启用了鼠标捕获的程序里（如开启鼠标模式的 tmux），按住 `Shift` 再拖选。粘贴含换行的文本前会提示确认。
 - `Ctrl+Shift+T` 新建 PowerShell，`Ctrl+Tab` 切换会话。
 

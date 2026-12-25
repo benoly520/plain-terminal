@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, nativeTheme, clipboard, screen } = require(
 const path = require('node:path');
 const { spawnSession } = require('./windows-pty.cjs');
 const { roundedWindowRegion } = require('./window-shape.cjs');
+const { attachWindowShadow } = require('./window-shadow.cjs');
 let mainWindow;
 let language = 'en';
 let awaitingQuit = false;
@@ -22,7 +23,9 @@ function createWindow() {
     width: 1220, height: 780, minWidth: 720, minHeight: 450,
     transparent: true,
     roundedCorners: true,
-    backgroundColor: '#00000000', backgroundMaterial: 'acrylic',
+    hasShadow: false,
+    // Keep the compositor transparent in every state so the CSS slider controls the backdrop.
+    backgroundColor: '#00000000', backgroundMaterial: 'none',
     title: 'Plain Terminal', titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#00000000', symbolColor: '#d7e5e4', height: 32 },
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
@@ -40,6 +43,7 @@ function createWindow() {
   mainWindow.on('closed', () => { closeAll(); mainWindow = undefined; });
   const win = mainWindow;
   let appliedShape;
+  if (process.platform === 'win32') attachWindowShadow(win, BrowserWindow);
   function syncNativeShape() {
     if (process.platform !== 'win32' || win.isDestroyed() || win.isMinimized()) return;
     const square = win.isMaximized() || win.isFullScreen();

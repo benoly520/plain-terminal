@@ -7,6 +7,8 @@ files:
   - electron-main.cjs
   - preload.cjs
   - window-shape.cjs
+  - window-shadow.cjs
+  - window-shadow.html
   - windows-pty.cjs
   - node_modules/node-pty/**
   - package.json
