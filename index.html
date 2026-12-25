@@ -43,6 +43,10 @@
         <span><span class="status-dot" aria-hidden="true"></span><span data-i18n="local">Local terminal</span></span>
         <span class="status-details"><span id="session-status" aria-live="polite"></span><span class="status-divider" aria-hidden="true"></span><span data-i18n="pty">Local PTY</span></span>
       </footer>
+      <div id="terminal-context-menu" class="terminal-context-menu" role="menu" data-i18n-label="clipboardMenu" hidden>
+        <button type="button" role="menuitem" data-clipboard-action="copy" data-i18n="copySelection">Copy</button>
+        <button type="button" role="menuitem" data-clipboard-action="paste" data-i18n="pasteClipboard">Paste</button>
+      </div>
       <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-heading">
         <form method="dialog">
           <header class="settings-header">

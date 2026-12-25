@@ -17,6 +17,10 @@ const sessions = new Map<string, Session>();
 const tabs = document.querySelector<HTMLDivElement>('#tabs')!;
 const wslProfiles = document.querySelector<HTMLDivElement>('#wsl-profiles')!;
 const terminalHost = document.querySelector<HTMLDivElement>('#terminal')!;
+const clipboardMenu = document.querySelector<HTMLDivElement>('#terminal-context-menu')!;
+const copyItem = clipboardMenu.querySelector<HTMLButtonElement>('[data-clipboard-action="copy"]')!;
+const pasteItem = clipboardMenu.querySelector<HTMLButtonElement>('[data-clipboard-action="paste"]')!;
+let clipboardTarget: { session: Session; selection: string } | undefined;
 const profilesMenu = document.querySelector<HTMLDivElement>('#profiles')!;
 const status = document.querySelector<HTMLSpanElement>('#session-status')!;
 const addButton = document.querySelector<HTMLButtonElement>('#add-tab')!;
@@ -148,6 +152,7 @@ function updateTabs() {
   status.textContent = current ? (current.exited ? t('exited') : sessionTitle(current)) : t('empty');
 }
 function selectSession(sessionId: string) {
+  closeClipboardMenu();
   activeId = sessionId; [...sessions.values()].forEach(s => s.pane.classList.toggle('terminal-hidden', s.id !== sessionId));
   sessions.get(sessionId)?.fit.fit(); updateTabs(); sessions.get(sessionId)?.terminal.focus();
 }
@@ -155,6 +160,7 @@ const confirmation = document.querySelector<HTMLDialogElement>('#confirm-dialog'
 let confirmationPending = false;
 function askToClose(session?: Session) {
   if (confirmationPending) return;
+  closeClipboardMenu();
   confirmationPending = true;
   const title = session ? t('close') : t('quit');
   document.querySelector('#confirm-heading')!.textContent = session ? `${title} · ${sessionTitle(session)}` : title;
@@ -184,6 +190,7 @@ function closeSession(sessionId: string) {
   if (activeId === sessionId) activeId = sessions.keys().next().value ?? ''; if (activeId) selectSession(activeId); else updateTabs();
 }
 async function pasteClipboard(session: Session) {
+  if (active() !== session || session.exited || session.pid === undefined) return;
   try {
     const text = await window.plainTerminal.readClipboard();
     if (!text || active() !== session || session.exited || session.pid === undefined) return;
@@ -194,6 +201,67 @@ async function pasteClipboard(session: Session) {
   }
 }
 
+function closeClipboardMenu(restoreFocus = false) {
+  const target = clipboardTarget;
+  clipboardTarget = undefined;
+  clipboardMenu.hidden = true;
+  if (restoreFocus && target && active() === target.session) target.session.terminal.focus();
+}
+
+function showClipboardMenu(x: number, y: number) {
+  const session = active();
+  if (!session || settingsDialog.open || confirmation.open) return;
+  setMenu(profilesMenu, profileButton, false);
+  setMenu(historyMenu, historyButton, false);
+  const selection = session.terminal.getSelection();
+  clipboardTarget = { session, selection };
+  copyItem.setAttribute('aria-disabled', String(!selection));
+  pasteItem.setAttribute('aria-disabled', String(session.exited || session.pid === undefined));
+  clipboardMenu.hidden = false;
+  const { width, height } = clipboardMenu.getBoundingClientRect();
+  const margin = 8;
+  clipboardMenu.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - width - margin))}px`;
+  clipboardMenu.style.top = `${Math.max(margin, Math.min(y, window.innerHeight - height - margin))}px`;
+  (selection ? copyItem : pasteItem).focus({ preventScroll: true });
+}
+
+// Claim the context menu before xterm moves focus to its hidden textarea.
+terminalHost.addEventListener('contextmenu', event => {
+  event.preventDefault();
+  event.stopPropagation();
+  showClipboardMenu(event.clientX, event.clientY);
+}, { capture: true });
+copyItem.addEventListener('click', () => {
+  const target = clipboardTarget;
+  if (!target?.selection || active() !== target.session) return;
+  window.plainTerminal.writeClipboard(target.selection);
+  closeClipboardMenu(true);
+});
+pasteItem.addEventListener('click', () => {
+  const target = clipboardTarget;
+  if (!target || active() !== target.session || pasteItem.getAttribute('aria-disabled') === 'true') return;
+  closeClipboardMenu(true);
+  void pasteClipboard(target.session);
+});
+clipboardMenu.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    closeClipboardMenu(true);
+  } else if (event.key === 'Tab') {
+    event.preventDefault();
+    closeClipboardMenu(true);
+  } else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault();
+    (event.key === 'Home' || (event.key !== 'End' && document.activeElement === pasteItem) ? copyItem : pasteItem).focus();
+  }
+});
+document.addEventListener('pointerdown', event => {
+  if (clipboardTarget && !event.composedPath().includes(clipboardMenu)) closeClipboardMenu();
+});
+window.addEventListener('blur', () => closeClipboardMenu());
+window.addEventListener('resize', () => closeClipboardMenu(true));
+
 function installClipboardShortcuts(session: Session) {
   const element = session.terminal.element;
   element?.addEventListener('copy', event => {
@@ -203,13 +271,13 @@ function installClipboardShortcuts(session: Session) {
     event.clipboardData?.setData('text/plain', selection);
     window.plainTerminal.writeClipboard(selection);
   });
-  element?.addEventListener('contextmenu', event => {
-    event.preventDefault();
-    const selection = session.terminal.getSelection();
-    if (selection) window.plainTerminal.writeClipboard(selection);
-    else void pasteClipboard(session);
-  });
   session.terminal.attachCustomKeyEventHandler(event => {
+    if (event.type === 'keydown' && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+      event.preventDefault();
+      const bounds = session.pane.getBoundingClientRect();
+      showClipboardMenu(bounds.left + 8, bounds.top + 8);
+      return false;
+    }
     if (event.type !== 'keydown' || !event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return true;
     const key = event.key.toLowerCase();
     if (key === 'v') {
@@ -250,7 +318,7 @@ async function createSession(profile: Profile, distro?: string, cwd?: string) {
     session.pid = started.pid;
     terminal.onData(data => { if (!session.exited) { session.hasInput = true; window.plainTerminal.write(sessionId, data); } });
     terminal.onResize(({cols, rows}) => { if (!session.exited) window.plainTerminal.resize(sessionId, cols, rows); });
-    if (activeId === sessionId) { fit.fit(); if (!confirmation.open && !settingsDialog.open) terminal.focus(); }
+    if (activeId === sessionId) { fit.fit(); if (!confirmation.open && !settingsDialog.open && !clipboardTarget) terminal.focus(); }
     if (!session.exited) window.plainTerminal.resize(sessionId, terminal.cols, terminal.rows);
   } catch (error) {
     if (!sessions.has(sessionId)) return;
@@ -282,7 +350,9 @@ function renderWslProfiles(shells: ShellInfo[], message?: 'wslLoading' | 'wslUna
   refresh.dataset.i18nLabel = 'wslRefresh';
   refresh.title = t('wslRefresh');
   refresh.ariaLabel = t('wslRefresh');
-  refresh.textContent = '↻';
+  refresh.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M13 7a5.1 5.1 0 1 0-.6 4M13 3.5V7H9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
   heading.append(title, refresh);
   wslProfiles.hidden = false;
   wslProfiles.replaceChildren(heading);
@@ -391,7 +461,7 @@ document.addEventListener('click', event => {
 });
 window.addEventListener('resize', scheduleFit);
 document.addEventListener('keydown', event => {
-  if (settingsDialog.open || confirmation.open) return;
+  if (settingsDialog.open || confirmation.open || clipboardTarget) return;
   if (event.key === 'Escape' && !historyMenu.hidden) {
     event.preventDefault();
     setMenu(historyMenu, historyButton, false);
