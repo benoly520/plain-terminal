@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,27 +10,93 @@
   <body>
     <main class="window" aria-label="Plain Terminal">
       <header class="titlebar">
-        <div class="brand"><span class="brand-icon" aria-hidden="true">›_</span><span>Plain Terminal</span></div>
-
+        <div class="brand"><span class="brand-icon" aria-hidden="true">›_</span><span>Plain Terminal</span><span class="brand-version" id="app-version"></span></div>
       </header>
       <div class="tabbar">
-        <div id="tabs" class="tabs" role="tablist" aria-label="终端会话"></div>
+        <div id="tabs" class="tabs" role="tablist" data-i18n-label="sessions"></div>
         <div class="tab-actions">
-          <button id="add-tab" class="icon-button" type="button" title="新建 PowerShell 标签页 (Ctrl+Shift+T)" aria-label="新建 PowerShell 标签页">＋</button>
-          <button id="profiles-button" class="icon-button" type="button" aria-expanded="false" aria-controls="profiles" title="选择 Shell" aria-label="选择 Shell"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button id="add-tab" class="icon-button" type="button" data-i18n-label="newTab">＋</button>
+          <button id="profiles-button" class="icon-button" type="button" aria-expanded="false" aria-controls="profiles" data-i18n-label="shells"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <span class="toolbar-divider" aria-hidden="true"></span>
+          <button id="settings-button" class="icon-button" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" data-i18n-label="settings">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-.8 2.4-2.3.9-2.2-.9-2 3.5 1.8 1.6v3l-1.8 1.6 2 3.5 2.2-.9 2.3.9L9 21h4l.8-2.4 2.3-.9 2.2.9 2-3.5-1.8-1.6v-3l1.8-1.6-2-3.5-2.2.9-2.3-.9L13 3z"/><circle cx="11" cy="12" r="3"/></svg>
+          </button>
           <div id="profiles" class="profiles" hidden>
-            <span class="menu-heading">新建会话</span>
+            <span class="menu-heading" data-i18n="newSession">New session</span>
             <button type="button" data-shell="powershell"><span class="shell-icon powershell" aria-hidden="true">›_</span>PowerShell</button>
-            <button type="button" data-shell="cmd"><span class="shell-icon cmd" aria-hidden="true">›_</span>命令提示符</button>
+            <button type="button" data-shell="cmd"><span class="shell-icon cmd" aria-hidden="true">›_</span><span data-i18n="cmd">CMD</span></button>
             <button type="button" data-shell="ubuntu"><span class="shell-icon" aria-hidden="true">⌁</span>Ubuntu · WSL</button>
           </div>
         </div>
       </div>
-      <section id="terminal" class="terminal" role="tabpanel" aria-label="终端会话"></section>
+      <section id="terminal" class="terminal" role="tabpanel" data-i18n-label="terminal"></section>
       <footer class="statusbar">
-        <span><span class="status-dot" aria-hidden="true"></span>本地终端</span>
-        <span class="status-details"><span id="session-status" aria-live="polite"></span><span class="status-divider" aria-hidden="true"></span><span>本地 PTY</span></span>
+        <span><span class="status-dot" aria-hidden="true"></span><span data-i18n="local">Local terminal</span></span>
+        <span class="status-details"><span id="session-status" aria-live="polite"></span><span class="status-divider" aria-hidden="true"></span><span data-i18n="pty">Local PTY</span></span>
       </footer>
+      <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-heading">
+        <form method="dialog">
+          <header class="settings-header">
+            <h1 id="settings-heading" data-i18n="settings">Settings</h1>
+            <button type="button" id="settings-close" data-i18n-label="closeSettings">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </button>
+          </header>
+          <div class="settings-body">
+            <div class="settings-row"><span id="language-label" data-i18n="language">Language</span>
+              <div class="custom-select" id="language-select" data-value="en">
+                <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="language-menu" aria-labelledby="language-label language-value"><span id="language-value">English</span><svg class="select-chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <div id="language-menu" class="custom-select-menu" role="listbox" aria-labelledby="language-label" hidden>
+                  <button type="button" role="option" tabindex="-1" data-value="en" aria-selected="true">English</button>
+                  <button type="button" role="option" tabindex="-1" data-value="zh-CN" lang="zh-CN" aria-selected="false">简体中文</button>
+                </div>
+              </div>
+            </div>
+            <fieldset class="theme-fieldset">
+              <legend data-i18n="theme">Color theme</legend>
+              <div id="theme-grid" class="theme-grid"></div>
+            </fieldset>
+            <div id="custom-theme-row" class="settings-row" hidden>
+              <label for="custom-color" data-i18n="customColor">Custom color</label>
+              <input id="custom-color" type="color" />
+              <input id="custom-hex" type="text" aria-label="HEX" autocomplete="off" spellcheck="false" maxlength="7" />
+            </div>
+            <div class="settings-opacity">
+              <div class="settings-row"><label for="settings-opacity" data-i18n="opacity">Background opacity</label><output for="settings-opacity" id="opacity-value"></output></div>
+              <input id="settings-opacity" type="range" min="0" max="100" aria-describedby="opacity-hint" />
+              <p id="opacity-hint" data-i18n="opacityHint"></p>
+            </div>
+            <fieldset class="font-settings">
+              <legend data-i18n="terminalFont">Terminal font</legend>
+              <div id="font-options" class="font-options"></div>
+              <fieldset class="chinese-font-settings">
+                <legend data-i18n="cjkFont">Chinese font</legend>
+                <div id="chinese-font-options" class="font-options"></div>
+              </fieldset>
+              <p class="font-hint" data-i18n="fontHint"></p>
+              <div class="settings-row"><label for="settings-font-size" data-i18n="fontSize">Font size</label><output id="font-size-value" for="settings-font-size"></output></div>
+              <input id="settings-font-size" type="range" min="10" max="32" />
+            </fieldset>
+          </div>
+          <footer class="settings-actions">
+            <button type="button" id="settings-restore" data-i18n="restore">Restore appearance defaults</button>
+            <div class="settings-commit-actions">
+              <button type="button" id="settings-cancel" data-i18n="cancel">Cancel</button>
+              <button type="submit" value="save" data-i18n="save">Save</button>
+            </div>
+          </footer>
+        </form>
+      </dialog>
+      <dialog id="confirm-dialog" class="settings-dialog" aria-labelledby="confirm-heading" aria-describedby="confirm-text">
+        <form method="dialog">
+          <h1 id="confirm-heading"></h1>
+          <p id="confirm-text"></p>
+          <div class="settings-actions">
+            <button type="submit" value="cancel" autofocus data-i18n="cancel">Cancel</button>
+            <button type="submit" value="accept" id="confirm-action"></button>
+          </div>
+        </form>
+      </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

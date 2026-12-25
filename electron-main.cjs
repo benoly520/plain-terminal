@@ -1,7 +1,11 @@
-const { app, BrowserWindow, ipcMain, nativeTheme, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme, clipboard, screen } = require('electron');
 const path = require('node:path');
 const { spawnSession } = require('./windows-pty.cjs');
+const { roundedWindowRegion } = require('./window-shape.cjs');
 let mainWindow;
+let language = 'en';
+let awaitingQuit = false;
+let quitApproved = false;
 const sessions = new Map();
 const validSize = (cols, rows) => Number.isInteger(cols) && Number.isInteger(rows) && cols > 0 && rows > 0 && cols <= 1000 && rows <= 1000;
 const trusted = event => mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents && event.senderFrame === mainWindow.webContents.mainFrame;
@@ -17,20 +21,59 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1220, height: 780, minWidth: 720, minHeight: 450,
     transparent: true,
+    roundedCorners: true,
     backgroundColor: '#00000000', backgroundMaterial: 'acrylic',
     title: 'Plain Terminal', titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#d7e5e4', height: 42 },
+    titleBarOverlay: { color: '#00000000', symbolColor: '#d7e5e4', height: 32 },
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', event => event.preventDefault());
-  mainWindow.webContents.on('render-process-gone', closeAll);
+  mainWindow.webContents.on('render-process-gone', () => { awaitingQuit = false; closeAll(); });
   mainWindow.on('close', event => {
-    if (sessions.size && dialog.showMessageBoxSync(mainWindow, { type: 'question', buttons: ['取消', '退出'], defaultId: 0, cancelId: 0, message: '退出并结束所有终端会话？' }) !== 1) event.preventDefault();
+    if (!sessions.size || quitApproved) return;
+    event.preventDefault();
+    if (awaitingQuit) return;
+    awaitingQuit = true;
+    send('app:confirm-quit');
   });
   mainWindow.on('closed', () => { closeAll(); mainWindow = undefined; });
+  const win = mainWindow;
+  let appliedShape;
+  function syncNativeShape() {
+    if (process.platform !== 'win32' || win.isDestroyed() || win.isMinimized()) return;
+    const square = win.isMaximized() || win.isFullScreen();
+    const bounds = win.getBounds();
+    const { width, height } = bounds;
+    const { scaleFactor } = screen.getDisplayMatching(bounds);
+    const shape = square ? 'square' : `${width}x${height}@${scaleFactor}`;
+    if (shape === appliedShape) return;
+    win.setShape(square ? [] : roundedWindowRegion(width, height, 14));
+    appliedShape = shape;
+  }
+  function syncWindowShape() {
+    syncNativeShape();
+    send('app:window-shape', win.isMaximized() || win.isFullScreen());
+  }
+  for (const event of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore']) {
+    win.on(event, syncWindowShape);
+  }
+  win.on('resize', syncNativeShape);
+  win.on('move', syncNativeShape);
+  screen.on('display-metrics-changed', syncNativeShape);
+  win.once('closed', () => screen.off('display-metrics-changed', syncNativeShape));
+  win.webContents.on('did-finish-load', syncWindowShape);
+  syncNativeShape();
   mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
 }
+ipcMain.on('app:quit-response', (event, approved) => {
+  if (!trusted(event) || !awaitingQuit || typeof approved !== 'boolean') return;
+  awaitingQuit = false;
+  if (approved) {
+    quitApproved = true;
+    mainWindow.close();
+  }
+});
 ipcMain.handle('session:create', (event, options) => {
   if (!trusted(event)) throw new Error('Invalid sender');
   const { id, profileId, cols, rows } = options || {};
@@ -50,8 +93,13 @@ ipcMain.on('session:resize', (event, value) => {
   try { sessions.get(value.id)?.resize(value.cols, value.rows); } catch (error) { console.error('PTY resize:', error.message); }
 });
 ipcMain.on('session:close', (event, value) => { if (trusted(event)) closeSession(value?.id); });
-ipcMain.handle('shell:list', () => [{ id: 'powershell', name: 'PowerShell' }, { id: 'cmd', name: '命令提示符' }, { id: 'ubuntu', name: 'Ubuntu · WSL' }]);
+ipcMain.handle('shell:list', () => [{ id: 'powershell', name: 'PowerShell' }, { id: 'cmd', name: language === 'zh-CN' ? '命令提示符' : 'CMD' }, { id: 'ubuntu', name: 'Ubuntu · WSL' }]);
+ipcMain.on('app:language', (event, value) => {
+  if (trusted(event) && (value === 'en' || value === 'zh-CN')) language = value;
+});
 ipcMain.handle('app:platform', () => process.platform);
+ipcMain.handle('clipboard:read', event => trusted(event) ? clipboard.readText() : '');
+ipcMain.on('clipboard:write', (event, text) => { if (trusted(event) && typeof text === 'string' && text.length <= 1048576) clipboard.writeText(text); });
 app.whenReady().then(() => { nativeTheme.themeSource = 'dark'; createWindow(); });
 app.on('will-quit', closeAll);
 app.on('window-all-closed', () => app.quit());

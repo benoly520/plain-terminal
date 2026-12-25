@@ -6,6 +6,7 @@ files:
   - dist/**
   - electron-main.cjs
   - preload.cjs
+  - window-shape.cjs
   - windows-pty.cjs
   - node_modules/node-pty/**
   - package.json
