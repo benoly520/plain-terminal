@@ -3,7 +3,7 @@ import type { ITheme } from '@xterm/xterm';
 const en = {
   terminalFont: 'Terminal font', cjkFont: 'Chinese font', yahei: 'Microsoft YaHei', dengxian: 'DengXian', simsun: 'SimSun', fontSize: 'Font size', fontHint: 'Applies to terminal input and output. If a font is missing, a local fallback is used.',
   settings: 'Settings', language: 'Language', theme: 'Color theme', opacity: 'Background opacity',
-  opacityHint: '0% is transparent; 100% is opaque. Text and controls stay readable.',
+  opacityHint: '0% is transparent; 100% is opaque. Text and controls stay readable.', frost: 'Enable frosted glass', frostHint: 'Uses Windows Acrylic (Windows 11 22H2 or later). Windows controls the blur; the opacity slider adjusts only the window tint.',
   restore: 'Restore appearance defaults', save: 'Save', closeSettings: 'Close settings', teal: 'Deep teal', gray: 'Charcoal', blue: 'Midnight blue',
   red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', indigo: 'Indigo', purple: 'Purple', azure: 'Blue',
   custom: 'Custom', customColor: 'Custom color', hexError: 'Enter a color like #D05080.',
@@ -21,7 +21,7 @@ const en = {
 const zh: typeof en = {
   terminalFont: '终端字体', cjkFont: '中文字体', yahei: '微软雅黑', dengxian: '等线', simsun: '宋体', fontSize: '字号', fontHint: '同时应用于终端输入和输出。系统未安装所选字体时，使用本机备用字体。',
   settings: '设置', language: '界面语言', theme: '颜色主题', opacity: '背景不透明度',
-  opacityHint: '0% 为透明，100% 为不透明。文字和控件不受影响。',
+  opacityHint: '0% 为透明，100% 为不透明。文字和控件不受影响。', frost: '启用磨砂效果', frostHint: '使用 Windows 原生 Acrylic（Windows 11 22H2 或更新版）。模糊由系统控制，上方滑块只调整窗口底色。',
   restore: '恢复默认外观', save: '保存', closeSettings: '关闭设置', teal: '深青', gray: '深灰', blue: '深蓝',
   red: '红', orange: '橙', yellow: '黄', green: '绿', indigo: '靛', purple: '紫', azure: '蓝',
   custom: '自定义', customColor: '自定义颜色', hexError: '请输入类似 #D05080 的颜色。',
@@ -54,8 +54,8 @@ const chineseFonts = {
 type ChineseFont = keyof typeof chineseFonts;
 const chineseFontChoices = ['yahei', 'dengxian', 'simsun'] as const;
 const isChineseFont = (value: unknown): value is ChineseFont => chineseFontChoices.some(font => font === value);
-type Preferences = { language: Language; theme: Theme; opacity: number; customColor: string; font: Font; chineseFont: ChineseFont; fontSize: number };
-const defaults: Preferences = { language: 'en', theme: 'teal', opacity: 35, customColor: '#c86b9c', font: 'Cascadia Code', chineseFont: 'yahei', fontSize: 14 };
+type Preferences = { language: Language; theme: Theme; opacity: number; frost: boolean; customColor: string; font: Font; chineseFont: ChineseFont; fontSize: number };
+const defaults: Preferences = { language: 'en', theme: 'teal', opacity: 35, frost: false, customColor: '#c86b9c', font: 'Cascadia Code', chineseFont: 'yahei', fontSize: 14 };
 const isTheme = (value: unknown): value is Theme => typeof value === 'string' && (value === 'custom' || Object.hasOwn(presets, value));
 const isHex = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const key = 'plain-terminal.preferences';
@@ -70,6 +70,7 @@ function load(): Preferences {
       fontSize: isFontSize(value?.fontSize) ? value.fontSize : defaults.fontSize,
       customColor: isHex(value?.customColor) ? value.customColor : defaults.customColor,
       opacity: Number.isInteger(value?.opacity) && value.opacity >= 0 && value.opacity <= 100 ? value.opacity : defaults.opacity,
+      frost: value?.frost === true,
     };
   } catch { return { ...defaults }; }
 }
@@ -126,6 +127,7 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
   }
   const opacity = document.querySelector<HTMLInputElement>('#settings-opacity')!;
   const value = document.querySelector<HTMLOutputElement>('#opacity-value')!;
+  const frost = document.querySelector<HTMLInputElement>('#settings-frost')!;
   const fontGroup = document.querySelector('#font-options')!;
   const fontSize = document.querySelector<HTMLInputElement>('#settings-font-size')!;
   const sizeValue = document.querySelector<HTMLOutputElement>('#font-size-value')!;
@@ -154,6 +156,7 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
     caption.dataset.i18n = font;
     caption.style.fontFamily = chineseFonts[font].map(name => `"${name}"`).join(', ') + ', sans-serif';
   }, chineseFont => update({ chineseFont }));
+  let appliedFrost: boolean | undefined;
   function apply(languageChanged: boolean, themeChanged: boolean, fontChanged: boolean) {
     const root = document.documentElement;
     root.lang = preferences.language;
@@ -181,6 +184,11 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
     languageOptions.forEach(option => option.setAttribute('aria-selected', String(option.dataset.value === preferences.language)));
     opacity.value = String(preferences.opacity);
     value.value = `${preferences.opacity}%`;
+    frost.checked = preferences.frost;
+    if (appliedFrost !== preferences.frost) {
+      appliedFrost = preferences.frost;
+      window.plainTerminal.setFrost(preferences.frost);
+    }
     if (languageChanged) {
       window.plainTerminal.setLanguage(preferences.language);
       document.querySelectorAll<HTMLElement>('[data-i18n], [data-i18n-label]').forEach(element => {
@@ -275,7 +283,8 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
     if (isFontSize(size)) update({ fontSize: size });
   });
   opacity.addEventListener('input', () => update({ opacity: Number(opacity.value) }));
-  document.querySelector('#settings-restore')!.addEventListener('click', () => update({ theme: defaults.theme, opacity: defaults.opacity, customColor: defaults.customColor, font: defaults.font, chineseFont: defaults.chineseFont, fontSize: defaults.fontSize }));
+  frost.addEventListener('change', () => update({ frost: frost.checked }));
+  document.querySelector('#settings-restore')!.addEventListener('click', () => update({ theme: defaults.theme, opacity: defaults.opacity, frost: defaults.frost, customColor: defaults.customColor, font: defaults.font, chineseFont: defaults.chineseFont, fontSize: defaults.fontSize }));
   apply(true, true, true);
   return dialog;
 }

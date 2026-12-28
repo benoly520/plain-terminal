@@ -1,6 +1,6 @@
 # Plain Terminal — SDD（Software Design Document）
 
-> 状态：实现中 v0.28\
+> 状态：实现中 v0.29\
 > 日期：2026-12-24\
 > 范围：Windows 11 x64 首发，后续扩展 macOS\
 > 界面技术栈：Windows 首版即采用 HTML/CSS/TypeScript，后续 macOS 版复用同一套前端\
@@ -350,6 +350,7 @@ subscribe session_output/session_state_changed
 | 0.26 | — | 确认保留独立管理员窗口及其安全理由 |
 | 0.27 | — | 修正 WSL 刷新按钮图标对齐 |
 | 0.28 | — | 终端右键改用显式剪贴板菜单 |
+| 0.29 | — | 增加可选的 Windows 原生磨砂开关 |
 
 ## 15. 首版实施记录
 
@@ -479,3 +480,8 @@ subscribe session_output/session_state_changed
 
 - 终端右键只打开跟随主题和界面语言的「复制 / 粘贴」菜单，不读写剪贴板、不发送粘贴内容。无选区时不可复制，未运行的会话不可粘贴。快捷键和多行确认规则不变。
 - 菜单靠近指针且不超出窗口；支持键盘菜单键或 Shift+F10、上下键、Enter 和 Esc，点击外部关闭。
+
+### 15.24 应用 v0.1.26 验收项
+
+- 透明度设置下新增可选的 Windows Acrylic 磨砂开关，默认关闭。Windows 11 22H2（build 22621）起支持；不支持时保持透明背景。原生模糊由系统控制，不提供强度滑块。不透明度仍独立控制窗口底色。
+- 切换实时预览，取消回滚，保存后重启恢复。关闭时保持原有合成、圆角和阴影；开启时实际磨砂及圆角效果需在 Windows 实机验证。

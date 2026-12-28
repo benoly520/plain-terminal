@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('plainTerminal', {
   onQuitRequest: callback => { ipcRenderer.on('app:confirm-quit', () => callback()); },
   onWindowShape: callback => { ipcRenderer.on('app:window-shape', (_event, square) => callback(square)); },
   respondToQuit: approved => ipcRenderer.send('app:quit-response', approved),
+  setFrost: enabled => ipcRenderer.send('app:frost', enabled),
   setLanguage: language => ipcRenderer.send('app:language', language),
   startup: () => ipcRenderer.invoke('app:startup'),
   openAdministrator: profile => ipcRenderer.invoke('app:open-administrator', profile),

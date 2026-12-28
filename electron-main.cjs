@@ -30,7 +30,7 @@ function createWindow() {
     transparent: true,
     roundedCorners: true,
     hasShadow: false,
-    // Keep the compositor transparent in every state so the CSS slider controls the backdrop.
+    // Start without Acrylic; the user can opt in through Settings.
     backgroundColor: '#00000000', backgroundMaterial: 'none',
     title: administrator ? 'Plain Terminal (Administrator)' : 'Plain Terminal', titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#00000000', symbolColor: '#d7e5e4', height: 32 },
@@ -113,6 +113,13 @@ ipcMain.on('session:resize', (event, value) => {
 });
 ipcMain.on('session:close', (event, value) => { if (trusted(event)) closeSession(value?.id); });
 ipcMain.handle('shell:list', event => { if (!trusted(event)) throw new Error('Invalid sender'); return listShells(); });
+ipcMain.on('app:frost', (event, enabled) => {
+  if (!trusted(event) || typeof enabled !== 'boolean' || process.platform !== 'win32') return;
+  const build = Number(os.release().split('.')[2]);
+  if (!Number.isInteger(build) || build < 22621) return;
+  try { mainWindow.setBackgroundMaterial(enabled ? 'acrylic' : 'none'); }
+  catch (error) { console.warn('Could not apply window material:', error.message); }
+});
 ipcMain.on('app:language', (event, value) => {
   if (trusted(event) && (value === 'en' || value === 'zh-CN')) language = value;
 });
