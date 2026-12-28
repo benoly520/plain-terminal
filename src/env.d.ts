@@ -6,7 +6,6 @@ interface Window { plainTerminal: {
   onWindowShape(callback: (square: boolean) => void): void;
   onQuitRequest(callback: () => void): void;
   respondToQuit(approved: boolean): void;
-  setFrost(enabled: boolean): void;
   setLanguage(language: 'en' | 'zh-CN'): void;
   startup(): Promise<{ administrator: boolean; allowElevation: boolean; profile: 'powershell' | 'cmd' }>;
   openAdministrator(profile: 'powershell' | 'cmd'): Promise<'launched' | 'cancelled' | 'failed'>;

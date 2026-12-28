@@ -1,9 +1,12 @@
+import { importBackgroundImage, isBackgroundImage } from './background-image';
 import type { ITheme } from '@xterm/xterm';
 
 const en = {
+  directorySuggestions: 'Directory suggestions',
   terminalFont: 'Terminal font', cjkFont: 'Chinese font', yahei: 'Microsoft YaHei', dengxian: 'DengXian', simsun: 'SimSun', fontSize: 'Font size', fontHint: 'Applies to terminal input and output. If a font is missing, a local fallback is used.',
   settings: 'Settings', language: 'Language', theme: 'Color theme', opacity: 'Background opacity',
-  opacityHint: '0% is transparent; 100% is opaque. Text and controls stay readable.', frost: 'Enable frosted glass', frostHint: 'Uses Windows Acrylic (Windows 11 22H2 or later). Windows controls the blur; the opacity slider adjusts only the window tint.',
+  opacityHint: 'Controls the theme background only: 0% removes the tint, and 100% covers the backdrop. Text and controls are unchanged.',
+  frost: 'Image blur radius', frostHint: '0 px is sharp. Blur applies only to the selected image, not the desktop behind the window.', backgroundImage: 'Background image', chooseImage: 'Choose image…', removeImage: 'Remove', imageError: 'Could not import this image. Choose a valid PNG, JPEG or WebP (up to 20 MB).', imageSavingError: 'Could not save settings locally. Free some space or remove the background image and try again.',
   restore: 'Restore appearance defaults', save: 'Save', closeSettings: 'Close settings', teal: 'Deep teal', gray: 'Charcoal', blue: 'Midnight blue',
   red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', indigo: 'Indigo', purple: 'Purple', azure: 'Blue',
   custom: 'Custom', customColor: 'Custom color', hexError: 'Enter a color like #D05080.',
@@ -19,9 +22,11 @@ const en = {
   exitCode: 'Process exited with code',
 };
 const zh: typeof en = {
+  directorySuggestions: '目录建议',
   terminalFont: '终端字体', cjkFont: '中文字体', yahei: '微软雅黑', dengxian: '等线', simsun: '宋体', fontSize: '字号', fontHint: '同时应用于终端输入和输出。系统未安装所选字体时，使用本机备用字体。',
   settings: '设置', language: '界面语言', theme: '颜色主题', opacity: '背景不透明度',
-  opacityHint: '0% 为透明，100% 为不透明。文字和控件不受影响。', frost: '启用磨砂效果', frostHint: '使用 Windows 原生 Acrylic（Windows 11 22H2 或更新版）。模糊由系统控制，上方滑块只调整窗口底色。',
+  opacityHint: '只调整主题底色：0% 不叠加底色，100% 完全遮住背景。文字和控件不受影响。',
+  frost: '图片模糊半径', frostHint: '0 px 不模糊。仅模糊所选图片，不模糊窗口背后的桌面。', backgroundImage: '背景图片', chooseImage: '选择图片…', removeImage: '移除', imageError: '无法导入图片，请选择不超过 20 MB 的有效 PNG、JPEG 或 WebP。', imageSavingError: '无法保存到本机。请清理存储空间，或移除背景图片后重试。',
   restore: '恢复默认外观', save: '保存', closeSettings: '关闭设置', teal: '深青', gray: '深灰', blue: '深蓝',
   red: '红', orange: '橙', yellow: '黄', green: '绿', indigo: '靛', purple: '紫', azure: '蓝',
   custom: '自定义', customColor: '自定义颜色', hexError: '请输入类似 #D05080 的颜色。',
@@ -54,8 +59,8 @@ const chineseFonts = {
 type ChineseFont = keyof typeof chineseFonts;
 const chineseFontChoices = ['yahei', 'dengxian', 'simsun'] as const;
 const isChineseFont = (value: unknown): value is ChineseFont => chineseFontChoices.some(font => font === value);
-type Preferences = { language: Language; theme: Theme; opacity: number; frost: boolean; customColor: string; font: Font; chineseFont: ChineseFont; fontSize: number };
-const defaults: Preferences = { language: 'en', theme: 'teal', opacity: 35, frost: false, customColor: '#c86b9c', font: 'Cascadia Code', chineseFont: 'yahei', fontSize: 14 };
+type Preferences = { language: Language; theme: Theme; opacity: number; blurRadius: number; backgroundImage: string; customColor: string; font: Font; chineseFont: ChineseFont; fontSize: number };
+const defaults: Preferences = { language: 'en', theme: 'teal', opacity: 35, blurRadius: 0, backgroundImage: '', customColor: '#c86b9c', font: 'Cascadia Code', chineseFont: 'yahei', fontSize: 14 };
 const isTheme = (value: unknown): value is Theme => typeof value === 'string' && (value === 'custom' || Object.hasOwn(presets, value));
 const isHex = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 const key = 'plain-terminal.preferences';
@@ -70,7 +75,8 @@ function load(): Preferences {
       fontSize: isFontSize(value?.fontSize) ? value.fontSize : defaults.fontSize,
       customColor: isHex(value?.customColor) ? value.customColor : defaults.customColor,
       opacity: Number.isInteger(value?.opacity) && value.opacity >= 0 && value.opacity <= 100 ? value.opacity : defaults.opacity,
-      frost: value?.frost === true,
+      blurRadius: Number.isInteger(value?.blurRadius) && value.blurRadius >= 0 && value.blurRadius <= 30 ? value.blurRadius : defaults.blurRadius,
+      backgroundImage: isBackgroundImage(value?.backgroundImage) ? value.backgroundImage : '',
     };
   } catch { return { ...defaults }; }
 }
@@ -156,7 +162,23 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
     caption.dataset.i18n = font;
     caption.style.fontFamily = chineseFonts[font].map(name => `"${name}"`).join(', ') + ', sans-serif';
   }, chineseFont => update({ chineseFont }));
-  let appliedFrost: boolean | undefined;
+  const radius = document.querySelector<HTMLOutputElement>('#frost-radius')!;
+  const image = document.querySelector<HTMLImageElement>('#window-background-image')!;
+  const status = document.querySelector<HTMLElement>('#background-status')!;
+  const fileInput = document.querySelector<HTMLInputElement>('#background-file')!;
+  const pick = document.querySelector<HTMLButtonElement>('#background-pick')!;
+  const remove = document.querySelector<HTMLButtonElement>('#background-remove')!;
+  const save = document.querySelector<HTMLButtonElement>('#settings-save')!;
+  const form = dialog.querySelector('form')!;
+  let importId = 0;
+  let renderedImage = '';
+  /** 显示图片导入或保存的友好错误提示；不传消息时清除提示。 */
+  function showImageStatus(message?: 'imageError' | 'imageSavingError') {
+    status.hidden = !message;
+    status.textContent = message ? t(message) : '';
+  }
+  /** 作废旧导入请求并恢复保存按钮，防止取消后仍有图片写入预览。 */
+  function cancelImport() { importId++; save.disabled = false; }
   function apply(languageChanged: boolean, themeChanged: boolean, fontChanged: boolean) {
     const root = document.documentElement;
     root.lang = preferences.language;
@@ -184,10 +206,18 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
     languageOptions.forEach(option => option.setAttribute('aria-selected', String(option.dataset.value === preferences.language)));
     opacity.value = String(preferences.opacity);
     value.value = `${preferences.opacity}%`;
-    frost.checked = preferences.frost;
-    if (appliedFrost !== preferences.frost) {
-      appliedFrost = preferences.frost;
-      window.plainTerminal.setFrost(preferences.frost);
+    frost.value = String(preferences.blurRadius);
+    radius.value = `${preferences.blurRadius} px`;
+    frost.disabled = !preferences.backgroundImage;
+    remove.disabled = !preferences.backgroundImage;
+    root.style.setProperty('--image-blur-radius', `${preferences.blurRadius}px`);
+    root.style.setProperty('--image-bleed', `${Math.ceil(preferences.blurRadius * 3)}px`);
+    if (renderedImage !== preferences.backgroundImage) {
+      renderedImage = preferences.backgroundImage;
+      image.hidden = !renderedImage;
+      status.hidden = true;
+      if (renderedImage) image.src = renderedImage;
+      else image.removeAttribute('src');
     }
     if (languageChanged) {
       window.plainTerminal.setLanguage(preferences.language);
@@ -215,21 +245,23 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
   button.addEventListener('click', () => {
     if (beforePreview) return;
     beforePreview = preferences;
+    showImageStatus();
     dialog.returnValue = 'cancel';
     dialog.showModal();
   });
   for (const selector of ['#settings-close', '#settings-cancel']) {
     document.querySelector(selector)!.addEventListener('click', () => dialog.close('cancel'));
   }
+  form.addEventListener('submit', event => {
+    if (save.disabled) { event.preventDefault(); return; }
+    try { localStorage.setItem(key, JSON.stringify(preferences)); }
+    catch (error) { event.preventDefault(); showImageStatus('imageSavingError'); console.warn('Could not save preferences', error); }
+  });
   dialog.addEventListener('close', () => {
     closeLanguageMenu();
+    cancelImport();
     if (!beforePreview) return;
-    if (dialog.returnValue === 'save') {
-      try { localStorage.setItem(key, JSON.stringify(preferences)); }
-      catch (error) { console.warn('Could not save preferences', error); }
-    } else {
-      applyPreferences(beforePreview);
-    }
+    if (dialog.returnValue !== 'save') applyPreferences(beforePreview);
     beforePreview = undefined;
   });
   function closeLanguageMenu(restoreFocus = false) {
@@ -283,8 +315,26 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
     if (isFontSize(size)) update({ fontSize: size });
   });
   opacity.addEventListener('input', () => update({ opacity: Number(opacity.value) }));
-  frost.addEventListener('change', () => update({ frost: frost.checked }));
-  document.querySelector('#settings-restore')!.addEventListener('click', () => update({ theme: defaults.theme, opacity: defaults.opacity, frost: defaults.frost, customColor: defaults.customColor, font: defaults.font, chineseFont: defaults.chineseFont, fontSize: defaults.fontSize }));
+  frost.addEventListener('input', () => update({ blurRadius: frost.valueAsNumber }));
+  pick.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file || !dialog.open) return;
+    const id = ++importId;
+    showImageStatus();
+    save.disabled = true;
+    try {
+      const backgroundImage = await importBackgroundImage(file);
+      if (id === importId && dialog.open) update({ backgroundImage });
+    } catch {
+      if (id === importId && dialog.open) showImageStatus('imageError');
+    } finally { if (id === importId) save.disabled = false; }
+  });
+  remove.addEventListener('click', () => {
+    cancelImport(); showImageStatus(); update({ backgroundImage: '' }); pick.focus();
+  });
+  document.querySelector('#settings-restore')!.addEventListener('click', () => { cancelImport(); showImageStatus(); update({ theme: defaults.theme, opacity: defaults.opacity, blurRadius: defaults.blurRadius, backgroundImage: defaults.backgroundImage, customColor: defaults.customColor, font: defaults.font, chineseFont: defaults.chineseFont, fontSize: defaults.fontSize }); });
   apply(true, true, true);
   return dialog;
 }

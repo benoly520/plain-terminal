@@ -5,6 +5,7 @@ const pty = require('node-pty');
 const { execFile } = require('node:child_process');
 const { promisify, TextDecoder } = require('node:util');
 const exec = promisify(execFile);
+const wslCompletion = require('./wsl-completion.cjs');
 
 const system = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 const powershellExe = path.join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -73,6 +74,7 @@ if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == 'declare -a '* ]]; then
 else
   PROMPT_COMMAND=("$PROMPT_COMMAND" __plain_terminal_report_directory)
 fi
+${wslCompletion}
 PLAIN_TERMINAL_RC
   ;;
   *) exec "$shell" -i ;;

@@ -2,6 +2,7 @@ import '@xterm/xterm/css/xterm.css';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import './style.css';
+import { cdCompletion } from './cd-completion';
 import { initSettings, t, terminalFontOptions, terminalTheme } from './settings';
 
 window.plainTerminal.onWindowShape(square => document.documentElement.classList.toggle('window-square', square));
@@ -9,7 +10,7 @@ window.plainTerminal.onWindowShape(square => document.documentElement.classList.
 document.querySelector('#app-version')!.textContent = `v${__APP_VERSION__}`;
 
 type Profile = 'powershell' | 'cmd' | 'wsl';
-interface Session { id: string; profile: Profile; distro?: string; terminal: Terminal; pane: HTMLDivElement; fit: FitAddon; pid?: number; exited: boolean; hasInput?: boolean; }
+interface Session { id: string; profile: Profile; distro?: string; terminal: Terminal; pane: HTMLDivElement; fit: FitAddon; pid?: number; exited: boolean; hasInput?: boolean; completion?: ReturnType<typeof cdCompletion>; }
 
 const badges: Record<Profile, string> = { powershell: 'PS', cmd: 'C:', wsl: '⌁' };
 let activeId = '';
@@ -152,6 +153,7 @@ function updateTabs() {
   status.textContent = current ? (current.exited ? t('exited') : sessionTitle(current)) : t('empty');
 }
 function selectSession(sessionId: string) {
+  active()?.completion?.dismiss();
   closeClipboardMenu();
   activeId = sessionId; [...sessions.values()].forEach(s => s.pane.classList.toggle('terminal-hidden', s.id !== sessionId));
   sessions.get(sessionId)?.fit.fit(); updateTabs(); sessions.get(sessionId)?.terminal.focus();
@@ -186,6 +188,7 @@ window.plainTerminal.onQuitRequest(() => {
 function closeSession(sessionId: string) {
   const session = sessions.get(sessionId); if (!session) return;
 
+  session.completion?.dispose();
   session.terminal.dispose(); session.pane.remove(); window.plainTerminal.close(sessionId); sessions.delete(sessionId);
   if (activeId === sessionId) activeId = sessions.keys().next().value ?? ''; if (activeId) selectSession(activeId); else updateTabs();
 }
@@ -272,6 +275,7 @@ function installClipboardShortcuts(session: Session) {
     window.plainTerminal.writeClipboard(selection);
   });
   session.terminal.attachCustomKeyEventHandler(event => {
+    if (session.completion?.key(event)) { event.preventDefault(); return false; }
     if (event.type === 'keydown' && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
       event.preventDefault();
       const bounds = session.pane.getBoundingClientRect();
@@ -311,12 +315,20 @@ async function createSession(profile: Profile, distro?: string, cwd?: string) {
   }
   terminal.loadAddon(fit);
   const pane = document.createElement('div'); pane.className = 'terminal-pane'; terminalHost.appendChild(pane); terminal.open(pane);
-  const session: Session = { id: sessionId, profile, distro, terminal, pane, fit, exited: false }; sessions.set(sessionId, session); installClipboardShortcuts(session); selectSession(sessionId);
+  const session: Session = { id: sessionId, profile, distro, terminal, pane, fit, exited: false }; sessions.set(sessionId, session);
+  if (profile === 'wsl') session.completion = cdCompletion(terminal,
+    data => window.plainTerminal.write(sessionId, data),
+    () => active() === session && !session.exited && session.pid !== undefined &&
+      document.activeElement === terminal.textarea && terminal.buffer.active.type === 'normal' &&
+      !settingsDialog.open && !confirmation.open);
+  terminal.textarea?.addEventListener('compositionstart', () => session.completion?.dismiss());
+  terminal.textarea?.addEventListener('blur', () => session.completion?.dismiss());
+  installClipboardShortcuts(session); selectSession(sessionId);
   try {
     const started = await window.plainTerminal.createSession({ id: sessionId, profileId: profile, distro, cwd, cols: terminal.cols, rows: terminal.rows });
     if (!sessions.has(sessionId)) { window.plainTerminal.close(sessionId); return; }
     session.pid = started.pid;
-    terminal.onData(data => { if (!session.exited) { session.hasInput = true; window.plainTerminal.write(sessionId, data); } });
+    terminal.onData(data => { if (!session.exited) { session.hasInput = true; window.plainTerminal.write(sessionId, data); session.completion?.input(data); } });
     terminal.onResize(({cols, rows}) => { if (!session.exited) window.plainTerminal.resize(sessionId, cols, rows); });
     if (activeId === sessionId) { fit.fit(); if (!confirmation.open && !settingsDialog.open && !clipboardTarget) terminal.focus(); }
     if (!session.exited) window.plainTerminal.resize(sessionId, terminal.cols, terminal.rows);
@@ -329,7 +341,7 @@ async function createSession(profile: Profile, distro?: string, cwd?: string) {
   }
 }
 window.plainTerminal.onData(({ id: sessionId, data }) => sessions.get(sessionId)?.terminal.write(data));
-window.plainTerminal.onExit(({ id: sessionId, exitCode }) => { const session = sessions.get(sessionId); if (!session) return; session.exited = true; if (session.profile === 'wsl' && exitCode !== 0 && !session.hasInput) refreshProfiles(false, true); session.terminal.write(`\r\n\x1b[90m[${t('exitCode')} ${exitCode}]\x1b[0m\r\n`); updateTabs(); });
+window.plainTerminal.onExit(({ id: sessionId, exitCode }) => { const session = sessions.get(sessionId); if (!session) return; session.exited = true; session.completion?.dispose(); if (session.profile === 'wsl' && exitCode !== 0 && !session.hasInput) refreshProfiles(false, true); session.terminal.write(`\r\n\x1b[90m[${t('exitCode')} ${exitCode}]\x1b[0m\r\n`); updateTabs(); });
 let wslShellCache: ShellInfo[] = [];
 let wslLoaded = false;
 let wslListFailed = false;
