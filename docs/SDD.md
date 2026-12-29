@@ -1,6 +1,6 @@
 # Plain Terminal — SDD（Software Design Document）
 
-> 状态：实现中 v0.33\
+> 状态：实现中 v0.34\
 > 日期：2026-12-24\
 > 范围：Windows 11 x64 首发，后续扩展 macOS\
 > 界面技术栈：Windows 首版即采用 HTML/CSS/TypeScript，后续 macOS 版复用同一套前端\
@@ -355,6 +355,7 @@ subscribe session_output/session_state_changed
 | 0.31 | — | 允许目录候选用 Enter 补全并执行 |
 | 0.32 | — | 分离半透明底色与系统毛玻璃，保护普通窗口四角 |
 | 0.33 | — | 本地背景图片与图片模糊设置 |
+| 0.34 | — | WSL 候选上限 32 条，排序和滚动 |
 
 ## 15. 首版实施记录
 
@@ -511,3 +512,8 @@ subscribe session_output/session_state_changed
 
 - 支持系统文件选择器导入 PNG/JPEG/WebP，最大 20MB；图片缩放后本机保存。设置取消不持久化，保存后重启恢复，移除清空。
 - 图片模糊半径 0–30px 仅作用于图片图层，图片图层和 tint 一起被窗口圆角裁剪；不启用 Acrylic、不捕获桌面，文字、终端、控件和阴影清晰。
+
+### 15.29 应用 v0.1.31 验收项
+
+- Bash 每次查询按不区分大小写的名称排序，最多返回 32 个候选；弹层高度不超过视口 55%，较多候选可滚动。
+- 上下键、Page Up/Down、Home/End 能在可见区域内移动选择；Tab/Enter 仍应用当前项，Enter 只在确认回填成功后执行。

@@ -14,7 +14,7 @@ __pt_cd_query() {
   printf '\007'
 }
 __pt_cd_collect() {
-  local LC_ALL=C token word='' dir prefix base item label stem escaped ch i count=0
+  local LC_ALL=C token word='' dir prefix base item label stem escaped ch i count=0 max=32
   local forbidden=$'\\\x22\x27\x24\x60 ;|&<>(){}*?[]!#'
   ((READLINE_POINT == ${'${#READLINE_LINE}'})) || return 0
   [[ -z $CDPATH && $READLINE_LINE =~ ^(cd[[:blank:]]+)(.*)$ ]] || return 0
@@ -37,7 +37,14 @@ __pt_cd_collect() {
     *) dir=''; prefix=$word;;
   esac
   case $dir in '~/'*) base=$HOME/${'${dir:2}'};; *) base=${'${dir:-./}'};; esac
-  for item in "$base""$prefix"*/; do
+  shopt -s nullglob
+  local -a matches=("$base""$prefix"*/)
+  shopt -u nullglob
+  # Globbing uses Bash's locale order; make it stable and case-insensitive for display.
+  if ((${'${#matches[@]}'})); then
+    mapfile -t matches < <(printf '%s\n' "${'${matches[@]}'}" | LC_ALL=C sort -f)
+  fi
+  for item in "${'${matches[@]}'}"; do
     [[ -d $item && -x $item ]] || continue
     label=${'${item#"$base"}'}
     [[ $label != *[[:cntrl:]]* ]] || continue
@@ -51,7 +58,7 @@ __pt_cd_collect() {
     __pt_cd_options+=("$stem$escaped")
     if ((count > 0)); then printf ';'; fi
     __pt_cd_emit "$label"
-    ((++count >= 8)) && break
+    ((++count >= max)) && break
   done
   return 0
 }
@@ -68,7 +75,7 @@ __pt_cd_apply() {
 }
 if [[ $- == *i* && $TERM == xterm-256color && -z $TMUX ]] && shopt -oq emacs; then
   bind -x '"\e[99;777~":__pt_cd_query'
-  for __pt_index in {0..7}; do
+  for __pt_index in {0..31}; do
     bind -x "\"\\e[99;$((778+__pt_index))~\":__pt_cd_apply $__pt_index"
   done
   unset __pt_index

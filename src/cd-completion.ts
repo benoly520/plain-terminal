@@ -49,13 +49,15 @@ export function cdCompletion(terminal: Terminal, send: (input: string) => void, 
       const valid = request === revision;
       request = undefined;
       if (queued) { queued = false; scheduleQuery(); }
-      if (!valid || !ready || !usable() || data.length > 100_000 || !data.slice(3)) return true;
+      if (!valid || !ready || !usable() || data.length > 400_000 || !data.slice(3)) return true;
       try {
         const labels = data.slice(3).split(';').map(decodeURIComponent);
-        if (labels.length > 8 || labels.some(x => !x.endsWith('/') || /[\x00-\x1f\x7f]/.test(x))) return true;
+        if (labels.length > 32 || labels.some(x => !x.endsWith('/') || /[\x00-\x1f\x7f]/.test(x))) return true;
         const cursor = terminal.textarea?.getBoundingClientRect();
         if (!cursor) return true;
         menu.setAttribute('aria-label', t('directorySuggestions'));
+        menu.style.maxHeight = `${Math.max(48, Math.floor(innerHeight * 0.55))}px`;
+        menu.style.overflowY = 'auto';
         menu.replaceChildren(...labels.map(label => {
           const row = document.createElement('div');
           row.setAttribute('role', 'option');
@@ -91,6 +93,17 @@ export function cdCompletion(terminal: Terminal, send: (input: string) => void, 
       if (!menu.hidden && usable() && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
           choose(selected + (event.key === 'ArrowDown' ? 1 : -1));
+          menu.children[selected]?.scrollIntoView({ block: 'nearest' });
+          return true;
+        }
+        if (event.key === 'PageDown' || event.key === 'PageUp') {
+          choose(selected + (event.key === 'PageDown' ? 8 : -8));
+          menu.children[selected]?.scrollIntoView({ block: 'nearest' });
+          return true;
+        }
+        if (event.key === 'Home' || event.key === 'End') {
+          choose(event.key === 'Home' ? 0 : count - 1);
+          menu.children[selected]?.scrollIntoView({ block: 'nearest' });
           return true;
         }
         if (event.key === 'Tab' || event.key === 'Enter') {
