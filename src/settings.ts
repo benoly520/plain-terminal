@@ -226,7 +226,7 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
         if (element.dataset.i18nLabel) {
           const label = t(element.dataset.i18nLabel as keyof typeof en);
           element.setAttribute('aria-label', label);
-          if (element instanceof HTMLButtonElement) element.title = element.id === 'add-tab' ? `${label} (Ctrl+Shift+T)` : label;
+          if (element instanceof HTMLButtonElement) element.dataset.tooltip = element.id === 'add-tab' ? `${label} (Ctrl+Shift+T)` : label;
         }
       });
     }

@@ -6,6 +6,10 @@ export function cdCompletion(terminal: Terminal, send: (input: string) => void, 
   menu.className = 'cd-completion';
   menu.setAttribute('role', 'listbox');
   menu.hidden = true;
+  // Keep Readline focus while using the menu scrollbar.
+  menu.addEventListener('mousedown', event => {
+    if (event.target !== menu) event.preventDefault();
+  });
   document.querySelector('.window')!.append(menu);
   let ready = false, revision = 0, selected = 0, count = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,7 +26,7 @@ export function cdCompletion(terminal: Terminal, send: (input: string) => void, 
     menu.hidden = true;
   }
   function choose(index: number) {
-    selected = (index + count) % count;
+    selected = Math.max(0, Math.min(index, count - 1));
     for (const [i, item] of [...menu.children].entries()) item.setAttribute('aria-selected', String(i === selected));
   }
   function scheduleQuery() {
@@ -57,18 +61,21 @@ export function cdCompletion(terminal: Terminal, send: (input: string) => void, 
         if (!cursor) return true;
         menu.setAttribute('aria-label', t('directorySuggestions'));
         menu.style.maxHeight = `${Math.max(48, Math.floor(innerHeight * 0.55))}px`;
-        menu.style.overflowY = 'auto';
+        menu.style.fontFamily = terminal.options.fontFamily ?? 'monospace';
+        menu.style.fontSize = `${terminal.options.fontSize ?? 14}px`;
         menu.replaceChildren(...labels.map(label => {
           const row = document.createElement('div');
           row.setAttribute('role', 'option');
-          row.textContent = row.title = label;
+          const displayLabel = label.slice(0, -1) || label;
+          row.textContent = row.dataset.tooltip = displayLabel;
           return row;
         }));
         count = labels.length; choose(0);
         menu.hidden = false;
+        menu.scrollTop = 0;
         const { width, height } = menu.getBoundingClientRect();
         menu.style.left = `${Math.max(8, Math.min(cursor.left, innerWidth - width - 8))}px`;
-        menu.style.top = `${Math.max(8, cursor.bottom + height + 8 <= innerHeight ? cursor.bottom + 4 : cursor.top - height - 4)}px`;
+        menu.style.top = `${Math.max(8, Math.min(innerHeight - height - 8, cursor.bottom + height + 8 <= innerHeight ? cursor.bottom + 4 : cursor.top - height - 4))}px`;
       } catch { /* Invalid terminal report. */ }
     }
     return true;

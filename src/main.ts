@@ -2,10 +2,13 @@ import '@xterm/xterm/css/xterm.css';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import './style.css';
+import { installTooltips } from './tooltip';
 import { cdCompletion } from './cd-completion';
 import { initSettings, t, terminalFontOptions, terminalTheme } from './settings';
 
 window.plainTerminal.onWindowShape(square => document.documentElement.classList.toggle('window-square', square));
+
+installTooltips();
 
 document.querySelector('#app-version')!.textContent = `v${__APP_VERSION__}`;
 
@@ -90,7 +93,7 @@ function renderHistory() {
     const open = document.createElement('button');
     open.type = 'button';
     open.className = 'history-open';
-    open.title = `${entry.distro} — ${entry.cwd}`;
+    open.dataset.tooltip = `${entry.distro} — ${entry.cwd}`;
     open.innerHTML = '<span class="shell-icon" aria-hidden="true"></span><span class="history-item-copy"><span class="history-distro"></span><span class="history-path"></span></span>';
     open.querySelector('.shell-icon')!.textContent = badges.wsl;
     open.querySelector('.history-distro')!.textContent = entry.distro;
@@ -103,8 +106,8 @@ function renderHistory() {
     remove.type = 'button';
     remove.className = 'history-remove';
     remove.textContent = '×';
-    remove.title = t('removeHistory');
-    remove.ariaLabel = `${remove.title}: ${entry.distro} — ${entry.cwd}`;
+    remove.dataset.tooltip = t('removeHistory');
+    remove.ariaLabel = `${remove.dataset.tooltip}: ${entry.distro} — ${entry.cwd}`;
     remove.addEventListener('click', () => {
       directoryHistory = directoryHistory.filter(item => !sameDirectory(item, entry));
       saveHistory();
@@ -141,9 +144,9 @@ function sessionTitle(session: Session) { return session.distro ?? t(session.pro
 function updateTabs() {
   tabs.replaceChildren(...[...sessions.values()].map(session => {
     const button = document.createElement('button'); button.className = `tab ${session.id === activeId ? 'active' : ''}`; button.type = 'button'; button.role = 'tab'; button.ariaSelected = String(session.id === activeId);
-    button.innerHTML = `<span class="tab-glyph">${badges[session.profile]}</span><span class="tab-title"></span><span class="tab-close" title="${t('close')}">×</span>`;
+    button.innerHTML = `<span class="tab-glyph">${badges[session.profile]}</span><span class="tab-title"></span><span class="tab-close" data-tooltip="${t('close')}">×</span>`;
     const label = button.querySelector<HTMLElement>('.tab-title')!;
-    label.textContent = label.title = sessionTitle(session);
+    label.textContent = label.dataset.tooltip = sessionTitle(session);
     button.addEventListener('click', event => { if (!(event.target as HTMLElement).classList.contains('tab-close')) selectSession(session.id);
       else if (session.exited) closeSession(session.id);
       else askToClose(session); });
@@ -360,7 +363,7 @@ function renderWslProfiles(shells: ShellInfo[], message?: 'wslLoading' | 'wslUna
   refresh.className = 'wsl-refresh';
   refresh.dataset.wslRefresh = 'true';
   refresh.dataset.i18nLabel = 'wslRefresh';
-  refresh.title = t('wslRefresh');
+  refresh.dataset.tooltip = t('wslRefresh');
   refresh.ariaLabel = t('wslRefresh');
   refresh.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
     <path d="M13 7a5.1 5.1 0 1 0-.6 4M13 3.5V7H9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -392,7 +395,7 @@ function renderWslProfiles(shells: ShellInfo[], message?: 'wslLoading' | 'wslUna
     const icon = document.createElement('span');
     icon.className = 'shell-icon'; icon.textContent = badges.wsl; icon.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
-    label.className = 'wsl-name'; label.textContent = label.title = shell.name;
+    label.className = 'wsl-name'; label.textContent = label.dataset.tooltip = shell.name;
     button.append(icon, label);
     if (shell.isDefault) {
       const marker = document.createElement('span');
