@@ -52,89 +52,83 @@
         <button type="button" role="menuitem" data-clipboard-action="copy" data-i18n="copySelection">Copy</button>
         <button type="button" role="menuitem" data-clipboard-action="paste" data-i18n="pasteClipboard">Paste</button>
       </div>
-      <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-heading">
-        <form method="dialog">
-          <header class="settings-header">
-            <h1 id="settings-heading" data-i18n="settings">Settings</h1>
-            <button type="button" id="settings-close" data-i18n-label="closeSettings">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            </button>
-          </header>
-          <div class="settings-body">
-            <div class="settings-row"><span id="language-label" data-i18n="language">Language</span>
-              <div class="custom-select" id="language-select" data-value="en">
-                <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="language-menu" aria-labelledby="language-label language-value"><span id="language-value">English</span><svg class="select-chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-                <div id="language-menu" class="custom-select-menu" role="listbox" aria-labelledby="language-label" hidden>
-                  <button type="button" role="option" tabindex="-1" data-value="en" aria-selected="true">English</button>
-                  <button type="button" role="option" tabindex="-1" data-value="zh-CN" lang="zh-CN" aria-selected="false">简体中文</button>
-                </div>
-              </div>
+    <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-heading">
+      <header class="settings-header">
+        <h1 id="settings-heading" data-i18n="settings">Settings</h1>
+        <button type="button" id="settings-close" data-i18n-label="closeSettings">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="settings-body">
+        <div class="settings-row"><span id="language-label" data-i18n="language">Language</span>
+          <div class="custom-select" id="language-select" data-value="en">
+            <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="language-menu" aria-labelledby="language-label language-value"><span id="language-value">English</span><svg class="select-chevron" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div id="language-menu" class="custom-select-menu" role="listbox" aria-labelledby="language-label" hidden>
+              <button type="button" role="option" tabindex="-1" data-value="en" aria-selected="true">English</button>
+              <button type="button" role="option" tabindex="-1" data-value="zh-CN" lang="zh-CN" aria-selected="false">简体中文</button>
             </div>
-            <fieldset class="theme-fieldset">
-              <legend data-i18n="theme">Color theme</legend>
-              <div id="theme-grid" class="theme-grid"></div>
-            </fieldset>
-            <div id="custom-theme-row" class="settings-row" hidden>
-              <label for="custom-color" data-i18n="customColor">Custom color</label>
-              <input id="custom-color" type="color" />
-              <input id="custom-hex" type="text" aria-label="HEX" autocomplete="off" spellcheck="false" maxlength="7" />
-            </div>
-            <div class="settings-opacity">
-              <div class="settings-row"><label for="settings-opacity" data-i18n="opacity">Background opacity</label><output for="settings-opacity" id="opacity-value"></output></div>
-              <input id="settings-opacity" type="range" min="0" max="100" aria-describedby="opacity-hint" />
-              <p id="opacity-hint" data-i18n="opacityHint"></p>
-              <div class="settings-row background-image-row">
-                <span data-i18n="backgroundImage">Background image</span>
-                <button id="background-pick" type="button" data-i18n="chooseImage">Choose image…</button>
-                <button id="background-remove" type="button" data-i18n="removeImage" disabled>Remove</button>
-                <input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-              </div>
-              <p id="background-status" role="status" hidden></p>
-              <div class="settings-row"><label for="settings-frost" data-i18n="frost">Image blur radius</label><output id="frost-radius" for="settings-frost"></output></div>
-              <input id="settings-frost" type="range" min="0" max="30" aria-describedby="frost-hint" />
-              <p id="frost-hint" data-i18n="frostHint"></p>
-            </div>
-            <fieldset class="font-settings">
-              <legend data-i18n="terminalFont">Terminal font</legend>
-              <div id="font-options" class="font-options"></div>
-              <fieldset class="chinese-font-settings">
-                <legend data-i18n="cjkFont">Chinese font</legend>
-                <div id="chinese-font-options" class="font-options"></div>
-              </fieldset>
-              <p class="font-hint" data-i18n="fontHint"></p>
-              <div class="settings-row"><label for="settings-font-size" data-i18n="fontSize">Font size</label><output id="font-size-value" for="settings-font-size"></output></div>
-              <input id="settings-font-size" type="range" min="10" max="32" />
-            </fieldset>
           </div>
-          <footer class="settings-actions">
-            <button type="button" id="settings-restore" data-i18n="restore">Restore appearance defaults</button>
-            <div class="settings-commit-actions">
-              <button type="button" id="settings-cancel" class="dialog-action-cancel" data-i18n="cancel">Cancel</button>
-              <button id="settings-save" class="dialog-action-primary" type="submit" value="save" data-i18n="save">Save</button>
-            </div>
-          </footer>
-        </form>
-      </dialog>
-      <dialog id="restore-confirm-dialog" class="settings-dialog restore-confirm-dialog" aria-labelledby="restore-confirm-heading" aria-describedby="restore-confirm-text">
-        <form method="dialog">
-          <h1 id="restore-confirm-heading" data-i18n="restoreConfirmTitle">Restore default appearance?</h1>
-          <p id="restore-confirm-text" data-i18n="restoreConfirmPrompt">This will reset the appearance options in this dialog. You can still cancel before saving.</p>
-          <div class="settings-actions">
-            <button type="submit" value="cancel" class="dialog-action-cancel" autofocus data-i18n="cancel">Cancel</button>
-            <button type="submit" value="accept" class="dialog-action-primary" data-i18n="restore">Restore appearance defaults</button>
+        </div>
+        <fieldset class="theme-fieldset">
+          <legend data-i18n="theme">Color theme</legend>
+          <div id="theme-grid" class="theme-grid"></div>
+        </fieldset>
+        <div id="custom-theme-row" class="settings-row" hidden>
+          <label for="custom-color" data-i18n="customColor">Custom color</label>
+          <input id="custom-color" type="color" />
+          <input id="custom-hex" type="text" aria-label="HEX" autocomplete="off" spellcheck="false" maxlength="7" />
+        </div>
+        <div class="settings-opacity">
+          <div class="settings-row"><label for="settings-opacity" data-i18n="opacity">Background opacity</label><output for="settings-opacity" id="opacity-value"></output></div>
+          <input id="settings-opacity" type="range" min="0" max="100" aria-describedby="opacity-hint" />
+          <p id="opacity-hint" data-i18n="opacityHint"></p>
+          <div class="settings-row background-image-row">
+            <span data-i18n="backgroundImage">Background image</span>
+            <button id="background-pick" type="button" data-i18n="chooseImage">Choose image…</button>
+            <button id="background-remove" type="button" data-i18n="removeImage" disabled>Remove</button>
+            <input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden />
           </div>
-        </form>
-      </dialog>
-      <dialog id="confirm-dialog" class="settings-dialog" aria-labelledby="confirm-heading" aria-describedby="confirm-text">
-        <form method="dialog">
-          <h1 id="confirm-heading"></h1>
-          <p id="confirm-text"></p>
-          <div class="settings-actions">
-            <button type="submit" value="cancel" class="dialog-action-cancel" autofocus data-i18n="cancel">Cancel</button>
-            <button type="submit" value="accept" id="confirm-action" class="dialog-action-primary"></button>
-          </div>
-        </form>
-      </dialog>
+          <p id="background-status" role="status" hidden></p>
+          <div class="settings-row"><label for="settings-frost" data-i18n="frost">Image blur radius</label><output id="frost-radius" for="settings-frost"></output></div>
+          <input id="settings-frost" type="range" min="0" max="30" aria-describedby="frost-hint" />
+          <p id="frost-hint" data-i18n="frostHint"></p>
+        </div>
+        <fieldset class="font-settings">
+          <legend data-i18n="terminalFont">Terminal font</legend>
+          <div id="font-options" class="font-options"></div>
+          <fieldset class="chinese-font-settings">
+            <legend data-i18n="cjkFont">Chinese font</legend>
+            <div id="chinese-font-options" class="font-options"></div>
+          </fieldset>
+          <p class="font-hint" data-i18n="fontHint"></p>
+          <div class="settings-row"><label for="settings-font-size" data-i18n="fontSize">Font size</label><output id="font-size-value" for="settings-font-size"></output></div>
+          <input id="settings-font-size" type="range" min="10" max="32" />
+        </fieldset>
+      </div>
+      <footer class="settings-actions">
+        <button type="button" id="settings-restore" data-i18n="restore">Restore appearance defaults</button>
+        <div class="settings-commit-actions">
+          <button type="button" id="settings-cancel" class="dialog-action-cancel" data-i18n="cancel">Cancel</button>
+          <button id="settings-save" class="dialog-action-primary" type="button" data-i18n="save">Save</button>
+        </div>
+      </footer>
+    </dialog>
+    <dialog id="restore-confirm-dialog" class="settings-dialog restore-confirm-dialog" aria-labelledby="restore-confirm-heading" aria-describedby="restore-confirm-text">
+      <h1 id="restore-confirm-heading" data-i18n="restoreConfirmTitle">Restore default appearance?</h1>
+      <p id="restore-confirm-text" data-i18n="restoreConfirmPrompt">This will reset the appearance options in this dialog. You can still cancel before saving.</p>
+      <div class="settings-actions">
+        <button type="button" data-dialog-close="cancel" class="dialog-action-cancel" autofocus data-i18n="cancel">Cancel</button>
+        <button type="button" data-dialog-close="accept" class="dialog-action-primary" data-i18n="restore">Restore appearance defaults</button>
+      </div>
+    </dialog>
+    <dialog id="confirm-dialog" class="settings-dialog" aria-labelledby="confirm-heading" aria-describedby="confirm-text">
+      <h1 id="confirm-heading"></h1>
+      <p id="confirm-text"></p>
+      <div class="settings-actions">
+        <button type="button" data-dialog-close="cancel" class="dialog-action-cancel" autofocus data-i18n="cancel">Cancel</button>
+        <button type="button" data-dialog-close="accept" id="confirm-action" class="dialog-action-primary"></button>
+      </div>
+    </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

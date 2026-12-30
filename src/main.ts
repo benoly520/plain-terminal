@@ -174,6 +174,9 @@ function selectSession(sessionId: string) {
   sessions.get(sessionId)?.fit.fit(); updateTabs(); sessions.get(sessionId)?.terminal.focus();
 }
 const confirmation = document.querySelector<HTMLDialogElement>('#confirm-dialog')!;
+confirmation.querySelectorAll<HTMLButtonElement>('[data-dialog-close]').forEach(button => {
+  button.addEventListener('click', () => confirmation.close(button.dataset.dialogClose));
+});
 let confirmationPending = false;
 function askToClose(session?: Session) {
   if (confirmationPending) return;

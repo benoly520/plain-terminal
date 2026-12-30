@@ -95,7 +95,7 @@ function palette(color = preferences.theme === 'custom' ? preferences.customColo
 }
 export function terminalTheme(): ITheme {
   const colors = palette();
-  return { background: '#00000000', foreground: colors.foreground, cursor: colors.accent, selectionBackground: colors.selection, selectionInactiveBackground: colors.inactiveSelection, black: '#15211f', red: '#f28b82', green: '#a9d6a0', yellow: '#f2ce8b', blue: '#8db9ee', magenta: '#d4a5e7', cyan: '#83d4d0', white: '#dae8e5', brightBlack: '#78918d', brightWhite: '#ffffff' };
+  return { background: '#00000000', foreground: colors.foreground, cursor: colors.accent, selectionBackground: colors.selection, selectionInactiveBackground: colors.inactiveSelection, overviewRulerBorder: '#00000000', black: '#15211f', red: '#f28b82', green: '#a9d6a0', yellow: '#f2ce8b', blue: '#8db9ee', magenta: '#d4a5e7', cyan: '#83d4d0', white: '#dae8e5', brightBlack: '#78918d', brightWhite: '#ffffff' };
 }
 
 function fontStack(font: Font, chineseFont: ChineseFont = preferences.chineseFont) {
@@ -169,7 +169,6 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
   const pick = document.querySelector<HTMLButtonElement>('#background-pick')!;
   const remove = document.querySelector<HTMLButtonElement>('#background-remove')!;
   const save = document.querySelector<HTMLButtonElement>('#settings-save')!;
-  const form = dialog.querySelector('form')!;
   let importId = 0;
   let renderedImage = '';
   /** 显示图片导入或保存的友好错误提示；不传消息时清除提示。 */
@@ -258,10 +257,11 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
   for (const selector of ['#settings-close', '#settings-cancel']) {
     document.querySelector(selector)!.addEventListener('click', () => dialog.close('cancel'));
   }
-  form.addEventListener('submit', event => {
-    if (save.disabled) { event.preventDefault(); return; }
+  save.addEventListener('click', () => {
+    if (save.disabled) return;
     try { localStorage.setItem(key, JSON.stringify(preferences)); }
-    catch (error) { event.preventDefault(); showImageStatus('imageSavingError'); console.warn('Could not save preferences', error); }
+    catch (error) { showImageStatus('imageSavingError'); console.warn('Could not save preferences', error); return; }
+    dialog.close('save');
   });
   dialog.addEventListener('close', () => {
     closeLanguageMenu();
@@ -316,6 +316,13 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
     hex.setCustomValidity(isHex(color) ? '' : t('hexError'));
     if (isHex(color)) update({ customColor: color.toLowerCase() });
   });
+  // 保留原表单在 HEX 输入框按 Enter 时提交并关闭设置的行为。
+  hex.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      save.click();
+    }
+  });
   fontSize.addEventListener('input', () => {
     const size = fontSize.valueAsNumber;
     if (isFontSize(size)) update({ fontSize: size });
@@ -341,6 +348,9 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
     cancelImport(); showImageStatus(); update({ backgroundImage: '' }); pick.focus();
   });
   const restoreConfirm = document.querySelector<HTMLDialogElement>('#restore-confirm-dialog')!;
+  restoreConfirm.querySelectorAll<HTMLButtonElement>('[data-dialog-close]').forEach(button => {
+    button.addEventListener('click', () => restoreConfirm.close(button.dataset.dialogClose));
+  });
   document.querySelector('#settings-restore')!.addEventListener('click', () => {
     if (!dialog.open || restoreConfirm.open) return;
     restoreConfirm.returnValue = 'cancel';
