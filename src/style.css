@@ -59,7 +59,15 @@ button, input { font: inherit; }
 .xterm, .xterm-viewport, .xterm-screen { background-color: transparent !important; }
 .tabs { overflow-x: auto; scrollbar-width: none; }
 .tab { flex-shrink: 0; }
-.titlebar { padding-right: 150px; flex-shrink: 0; }
+.titlebar { padding-right: 8px; flex-shrink: 0; }
+.window-controls { display: flex; align-items: stretch; height: 32px; margin-left: auto; -webkit-app-region: no-drag; }
+.window-control { display: grid; place-items: center; width: 46px; height: 32px; padding: 0; color: var(--muted); border: 0; background: transparent; cursor: pointer; -webkit-app-region: no-drag; }
+.window-control svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.window-control:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.window-control-close:hover { color: #fff; background: #d35f684f; }
+.restore-icon { display: none; }
+.window-maximized .maximize-icon { display: none; }
+.window-maximized .restore-icon { display: block; }
 .tabbar, .statusbar { flex-shrink: 0; }
 [hidden] { display: none !important; }
 
@@ -70,7 +78,7 @@ button, input { font: inherit; }
 .tab.active, .brand { color: var(--ink); }
 .tab.active::after { box-shadow: 0 0 12px var(--accent); }
 .toolbar-divider { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
-.settings-dialog { width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); border: 1px solid var(--line); border-radius: 14px; padding: 22px; color: var(--ink); background: rgb(var(--popup)); box-shadow: 0 20px 60px #0007; font-size: 14px; -webkit-app-region: no-drag; }
+.settings-dialog { width: min(620px, calc(100% - 32px)); max-height: calc(100% - 32px); border: 1px solid var(--line); border-radius: 14px; padding: 22px; color: var(--ink); background: rgb(var(--popup)); box-shadow: 0 20px 60px #0007; font-size: 14px; -webkit-app-region: no-drag; }
 .settings-dialog::backdrop { clip-path: inset(0 round 14px); background: transparent; }
 .window-square .settings-dialog::backdrop { clip-path: none; }
 .settings-dialog h1 { font-size: 19px; margin: 0 0 20px; }
@@ -78,6 +86,8 @@ button, input { font: inherit; }
 .settings-dialog button, .settings-dialog select { color: inherit; background: rgb(var(--toolbar)); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; }
 .settings-dialog button { cursor: pointer; }
 .settings-dialog button[type="submit"] { border-color: var(--accent); }
+.dialog-action-cancel { border-color: var(--line) !important; background: rgb(var(--toolbar)) !important; color: var(--ink) !important; }
+.dialog-action-primary { border-color: var(--accent) !important; background: var(--accent) !important; color: rgb(var(--toolbar)) !important; font-weight: 600; }
 .settings-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .settings-opacity { margin-top: 18px; }
 .settings-opacity input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }
@@ -105,8 +115,7 @@ button, input { font: inherit; }
 #confirm-dialog h1 { margin-bottom: 10px; }
 #confirm-text { color: var(--ink); line-height: 1.55; margin: 0; }
 #confirm-dialog .settings-actions { justify-content: flex-end; }
-#confirm-dialog button[value="cancel"] { border-color: var(--line); }
-#confirm-dialog #confirm-action { color: rgb(var(--toolbar)); background: var(--accent); font-weight: 600; }
+
 
 .custom-select { position: relative; min-width: 150px; }
 .custom-select-trigger { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; color: inherit; background: rgb(var(--toolbar)); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; cursor: pointer; }
@@ -137,9 +146,10 @@ button, input { font: inherit; }
 .settings-header h1 { margin: 0; }
 #settings-close { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: transparent; border-color: transparent; }
 #settings-close:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.settings-body { min-height: 0; overflow-y: auto; padding: 14px 20px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent; }
+.settings-body { min-height: 0; overflow-y: auto; padding: 14px 20px;  }
 #settings-dialog .settings-actions { margin: 0; padding: 12px 20px; border-top: 1px solid var(--line); align-items: center; flex-wrap: wrap; }
 .settings-commit-actions { display: flex; gap: 8px; margin-left: auto; }
+.settings-commit-actions button, .settings-actions .dialog-action-cancel, .settings-actions .dialog-action-primary { box-sizing: border-box; min-width: 80px; height: 34px; min-height: 34px; padding: 0 12px; line-height: 32px; text-align: center; }
 
 .admin-profiles { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 #admin-badge { color: #f2ce8b; border: 1px solid currentColor; border-radius: 4px; padding: 1px 5px; font-size: 10px; }
@@ -174,7 +184,7 @@ button, input { font: inherit; }
 .terminal-context-menu button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 .terminal-context-menu button[aria-disabled="true"] { color: var(--muted); opacity: .65; cursor: default; }
 
-.cd-completion { position: fixed; z-index: 35; overflow-y: auto; min-width: 140px; max-width: min(360px, calc(100vw - 16px)); padding: 4px; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent; border: 1px solid var(--line); border-radius: 7px; background: rgb(var(--popup)); box-shadow: 0 8px 20px #0008; line-height: 1.35; }
+.cd-completion { position: fixed; z-index: 35; overflow-y: auto; min-width: 140px; max-width: min(360px, calc(100vw - 16px)); padding: 4px; overflow-x: hidden; overscroll-behavior: contain;  border: 1px solid var(--line); border-radius: 7px; background: rgb(var(--popup)); box-shadow: 0 8px 20px #0008; line-height: 1.35; }
 .cd-completion > div { padding: 3px 7px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cd-completion > [aria-selected="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 
@@ -186,3 +196,19 @@ button, input { font: inherit; }
 .settings-dialog button:disabled, .settings-dialog input:disabled { opacity: .5; cursor: default; }
 
 .app-tooltip { position: fixed; z-index: 100; pointer-events: none; max-width: min(340px, calc(100vw - 16px)); padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: rgb(var(--popup)); color: var(--ink); box-shadow: 0 4px 12px #0006; font: 12px/1.4 "Segoe UI", system-ui, sans-serif; overflow-wrap: anywhere; }
+
+/* Use one six-pixel scrollbar for application content and terminal scrollback. */
+:root { --scrollbar-size: 6px; --scrollbar-thumb: color-mix(in srgb, var(--accent) 40%, transparent); --scrollbar-hover: color-mix(in srgb, var(--accent) 65%, transparent); }
+*::-webkit-scrollbar { width: var(--scrollbar-size); height: var(--scrollbar-size); }
+*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+*::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 6px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); }
+#terminal .xterm .scrollbar.vertical { background: transparent !important; border-left: 0 !important; box-shadow: none !important; }
+#terminal .xterm .scrollbar.vertical > .slider { border: 0 !important; border-radius: 6px; background: var(--scrollbar-thumb); }
+#terminal .xterm .scrollbar.vertical > .slider:hover, #terminal .xterm .scrollbar.vertical > .slider.active { background: var(--scrollbar-hover); }
+
+.restore-confirm-dialog { width: min(430px, calc(100% - 32px)); }
+.restore-confirm-dialog h1 { margin-bottom: 10px; }
+.restore-confirm-dialog p { margin: 0; color: var(--ink); line-height: 1.55; }
+.restore-confirm-dialog .settings-actions { justify-content: flex-end; }

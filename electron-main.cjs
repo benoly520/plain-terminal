@@ -32,7 +32,7 @@ function createWindow() {
     hasShadow: false,
     backgroundColor: '#00000000', backgroundMaterial: 'none',
     title: administrator ? 'Plain Terminal (Administrator)' : 'Plain Terminal', titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#d7e5e4', height: 32 },
+    titleBarOverlay: false,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -64,8 +64,9 @@ function createWindow() {
   function syncWindowShape() {
     syncNativeShape();
     send('app:window-shape', win.isMaximized() || win.isFullScreen());
+    send('app:window-state', win.isMaximized() || win.isFullScreen());
   }
-  for (const event of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore']) {
+  for (const event of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'restore', 'minimize']) {
     win.on(event, syncWindowShape);
   }
   win.on('resize', syncNativeShape);
@@ -76,6 +77,12 @@ function createWindow() {
   syncNativeShape();
   mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
 }
+ipcMain.on('window:control', (event, action) => {
+  if (!trusted(event) || !mainWindow || mainWindow.isDestroyed()) return;
+  if (action === 'minimize') mainWindow.minimize();
+  else if (action === 'toggle-maximize') mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize();
+  else if (action === 'close') mainWindow.close();
+});
 ipcMain.on('app:quit-response', (event, approved) => {
   if (!trusted(event) || !awaitingQuit || typeof approved !== 'boolean') return;
   awaitingQuit = false;

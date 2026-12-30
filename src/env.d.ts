@@ -4,6 +4,8 @@ interface ShellInfo { id: 'powershell' | 'cmd' | 'wsl'; name: string; distro?: s
 interface SessionStarted { id: string; profileId: string; pid: number }
 interface Window { plainTerminal: {
   onWindowShape(callback: (square: boolean) => void): void;
+  onWindowState(callback: (maximized: boolean) => void): void;
+  controlWindow(action: 'minimize' | 'toggle-maximize' | 'close'): void;
   onQuitRequest(callback: () => void): void;
   respondToQuit(approved: boolean): void;
   setLanguage(language: 'en' | 'zh-CN'): void;

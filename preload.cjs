@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('plainTerminal', {
   onQuitRequest: callback => { ipcRenderer.on('app:confirm-quit', () => callback()); },
   onWindowShape: callback => { ipcRenderer.on('app:window-shape', (_event, square) => callback(square)); },
+  onWindowState: callback => { ipcRenderer.on('app:window-state', (_event, maximized) => callback(maximized)); },
+  controlWindow: action => { if (['minimize', 'toggle-maximize', 'close'].includes(action)) ipcRenderer.send('window:control', action); },
   respondToQuit: approved => ipcRenderer.send('app:quit-response', approved),
   setLanguage: language => ipcRenderer.send('app:language', language),
   startup: () => ipcRenderer.invoke('app:startup'),

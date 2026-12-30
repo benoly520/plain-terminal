@@ -2,12 +2,12 @@ import { importBackgroundImage, isBackgroundImage } from './background-image';
 import type { ITheme } from '@xterm/xterm';
 
 const en = {
-  directorySuggestions: 'Directory suggestions',
+  directorySuggestions: 'Directory suggestions', commandSuggestions: 'Command suggestions',
   terminalFont: 'Terminal font', cjkFont: 'Chinese font', yahei: 'Microsoft YaHei', dengxian: 'DengXian', simsun: 'SimSun', fontSize: 'Font size', fontHint: 'Applies to terminal input and output. If a font is missing, a local fallback is used.',
   settings: 'Settings', language: 'Language', theme: 'Color theme', opacity: 'Background opacity',
   opacityHint: 'Controls the theme background only: 0% removes the tint, and 100% covers the backdrop. Text and controls are unchanged.',
   frost: 'Image blur radius', frostHint: '0 px is sharp. Blur applies only to the selected image, not the desktop behind the window.', backgroundImage: 'Background image', chooseImage: 'Choose image…', removeImage: 'Remove', imageError: 'Could not import this image. Choose a valid PNG, JPEG or WebP (up to 20 MB).', imageSavingError: 'Could not save settings locally. Free some space or remove the background image and try again.',
-  restore: 'Restore appearance defaults', save: 'Save', closeSettings: 'Close settings', teal: 'Deep teal', gray: 'Charcoal', blue: 'Midnight blue',
+  restore: 'Restore appearance defaults', minimize: 'Minimize', maximize: 'Maximize', restoreWindow: 'Restore', windowClose: 'Close', restoreConfirmTitle: 'Restore default appearance?', restoreConfirmPrompt: 'This will reset the appearance options in this dialog. You can still cancel before saving.', save: 'Save', closeSettings: 'Close settings', teal: 'Deep teal', gray: 'Charcoal', blue: 'Midnight blue',
   red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', indigo: 'Indigo', purple: 'Purple', azure: 'Blue',
   custom: 'Custom', customColor: 'Custom color', hexError: 'Enter a color like #D05080.',
   wslDistributions: 'WSL distributions', wslRefresh: 'Refresh WSL list', wslEmpty: 'No WSL distributions found', history: 'Recent sessions', historyEmpty: 'No recent WSL directories', removeHistory: 'Remove from history', wslLoading: 'Looking for distributions…', wslUnavailable: 'Could not list WSL distributions.', wslDefault: 'Default', sessions: 'Terminal sessions', terminal: 'Terminal session', newTab: 'New PowerShell tab', shells: 'Choose a shell', newSession: 'New session',
@@ -22,12 +22,12 @@ const en = {
   exitCode: 'Process exited with code',
 };
 const zh: typeof en = {
-  directorySuggestions: '目录建议',
+  directorySuggestions: '目录建议', commandSuggestions: '命令建议',
   terminalFont: '终端字体', cjkFont: '中文字体', yahei: '微软雅黑', dengxian: '等线', simsun: '宋体', fontSize: '字号', fontHint: '同时应用于终端输入和输出。系统未安装所选字体时，使用本机备用字体。',
   settings: '设置', language: '界面语言', theme: '颜色主题', opacity: '背景不透明度',
   opacityHint: '只调整主题底色：0% 不叠加底色，100% 完全遮住背景。文字和控件不受影响。',
   frost: '图片模糊半径', frostHint: '0 px 不模糊。仅模糊所选图片，不模糊窗口背后的桌面。', backgroundImage: '背景图片', chooseImage: '选择图片…', removeImage: '移除', imageError: '无法导入图片，请选择不超过 20 MB 的有效 PNG、JPEG 或 WebP。', imageSavingError: '无法保存到本机。请清理存储空间，或移除背景图片后重试。',
-  restore: '恢复默认外观', save: '保存', closeSettings: '关闭设置', teal: '深青', gray: '深灰', blue: '深蓝',
+  restore: '恢复默认外观', minimize: '最小化', maximize: '最大化', restoreWindow: '还原', windowClose: '关闭', restoreConfirmTitle: '恢复默认外观？', restoreConfirmPrompt: '将当前设置中的外观选项恢复为默认值。保存前仍可取消整个设置更改。', save: '保存', closeSettings: '关闭设置', teal: '深青', gray: '深灰', blue: '深蓝',
   red: '红', orange: '橙', yellow: '黄', green: '绿', indigo: '靛', purple: '紫', azure: '蓝',
   custom: '自定义', customColor: '自定义颜色', hexError: '请输入类似 #D05080 的颜色。',
   wslDistributions: 'WSL 发行版', wslRefresh: '刷新 WSL 列表', wslEmpty: '未找到 WSL 发行版', history: '最近会话', historyEmpty: '暂无 WSL 目录历史', removeHistory: '从历史移除', wslLoading: '正在查找发行版…', wslUnavailable: '无法读取 WSL 发行版列表。', wslDefault: '默认', sessions: '终端会话列表', terminal: '终端会话', newTab: '新建 PowerShell 标签页', shells: '选择 Shell', newSession: '新建会话',
@@ -223,6 +223,12 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
       window.plainTerminal.setLanguage(preferences.language);
       document.querySelectorAll<HTMLElement>('[data-i18n], [data-i18n-label]').forEach(element => {
         if (element.dataset.i18n) element.textContent = t(element.dataset.i18n as keyof typeof en);
+        if (element.dataset.i18nTooltip) {
+          const key = element.dataset.windowControl === 'toggle-maximize' && document.documentElement.classList.contains('window-maximized') ? 'restoreWindow' : element.dataset.i18nTooltip;
+          const label = t(key as keyof typeof en);
+          element.dataset.tooltip = label;
+          element.setAttribute('aria-label', label);
+        }
         if (element.dataset.i18nLabel) {
           const label = t(element.dataset.i18nLabel as keyof typeof en);
           element.setAttribute('aria-label', label);
@@ -334,7 +340,20 @@ export function initSettings(onChange: (changes: { language: boolean; theme: boo
   remove.addEventListener('click', () => {
     cancelImport(); showImageStatus(); update({ backgroundImage: '' }); pick.focus();
   });
-  document.querySelector('#settings-restore')!.addEventListener('click', () => { cancelImport(); showImageStatus(); update({ theme: defaults.theme, opacity: defaults.opacity, blurRadius: defaults.blurRadius, backgroundImage: defaults.backgroundImage, customColor: defaults.customColor, font: defaults.font, chineseFont: defaults.chineseFont, fontSize: defaults.fontSize }); });
+  const restoreConfirm = document.querySelector<HTMLDialogElement>('#restore-confirm-dialog')!;
+  document.querySelector('#settings-restore')!.addEventListener('click', () => {
+    if (!dialog.open || restoreConfirm.open) return;
+    restoreConfirm.returnValue = 'cancel';
+    restoreConfirm.showModal();
+  });
+  restoreConfirm.addEventListener('close', () => {
+    if (restoreConfirm.returnValue !== 'accept' || !dialog.open) return;
+    cancelImport();
+    showImageStatus();
+    update({ theme: defaults.theme, opacity: defaults.opacity, blurRadius: defaults.blurRadius,
+      backgroundImage: defaults.backgroundImage, customColor: defaults.customColor,
+      font: defaults.font, chineseFont: defaults.chineseFont, fontSize: defaults.fontSize });
+  });
   apply(true, true, true);
   return dialog;
 }

@@ -12,6 +12,11 @@
       <div class="window-backdrop" aria-hidden="true"><img id="window-background-image" alt="" hidden /></div>
       <header class="titlebar">
         <div class="brand"><span class="brand-icon" aria-hidden="true">›_</span><span>Plain Terminal</span><span class="brand-version" id="app-version"></span><span id="admin-badge" data-i18n="administrator" hidden>Administrator</span></div>
+        <div class="window-controls" role="group" aria-label="Window controls">
+          <button type="button" class="window-control" data-window-control="minimize" data-i18n-tooltip="minimize" data-tooltip="Minimize" aria-label="Minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5h10"/></svg></button>
+          <button type="button" class="window-control" data-window-control="toggle-maximize" data-i18n-tooltip="maximize" data-tooltip="Maximize" aria-label="Maximize"><svg class="maximize-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx=".5"/></svg><svg class="restore-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5V3.5h7.5V11H11M5 5h6v6H5z"/></svg></button>
+          <button type="button" class="window-control window-control-close" data-window-control="close" data-i18n-tooltip="windowClose" data-tooltip="Close" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg></button>
+        </div>
       </header>
       <div class="tabbar">
         <div id="tabs" class="tabs" role="tablist" data-i18n-label="sessions"></div>
@@ -21,7 +26,6 @@
           <button id="history-button" class="icon-button" type="button" aria-expanded="false" aria-controls="history-menu" data-i18n-label="history">
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 6.5A7 7 0 1 1 3 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M3 3.5v4h4M10 6.5v4l2.7 1.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <span class="toolbar-divider" aria-hidden="true"></span>
           <button id="settings-button" class="icon-button" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" data-i18n-label="settings">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="m9 3-.8 2.4-2.3.9-2.2-.9-2 3.5 1.8 1.6v3l-1.8 1.6 2 3.5 2.2-.9 2.3.9L9 21h4l.8-2.4 2.3-.9 2.2.9 2-3.5-1.8-1.6v-3l1.8-1.6-2-3.5-2.2.9-2.3-.9L13 3z"/><circle cx="11" cy="12" r="3"/></svg>
           </button>
@@ -105,10 +109,20 @@
           <footer class="settings-actions">
             <button type="button" id="settings-restore" data-i18n="restore">Restore appearance defaults</button>
             <div class="settings-commit-actions">
-              <button type="button" id="settings-cancel" data-i18n="cancel">Cancel</button>
-              <button id="settings-save" type="submit" value="save" data-i18n="save">Save</button>
+              <button type="button" id="settings-cancel" class="dialog-action-cancel" data-i18n="cancel">Cancel</button>
+              <button id="settings-save" class="dialog-action-primary" type="submit" value="save" data-i18n="save">Save</button>
             </div>
           </footer>
+        </form>
+      </dialog>
+      <dialog id="restore-confirm-dialog" class="settings-dialog restore-confirm-dialog" aria-labelledby="restore-confirm-heading" aria-describedby="restore-confirm-text">
+        <form method="dialog">
+          <h1 id="restore-confirm-heading" data-i18n="restoreConfirmTitle">Restore default appearance?</h1>
+          <p id="restore-confirm-text" data-i18n="restoreConfirmPrompt">This will reset the appearance options in this dialog. You can still cancel before saving.</p>
+          <div class="settings-actions">
+            <button type="submit" value="cancel" class="dialog-action-cancel" autofocus data-i18n="cancel">Cancel</button>
+            <button type="submit" value="accept" class="dialog-action-primary" data-i18n="restore">Restore appearance defaults</button>
+          </div>
         </form>
       </dialog>
       <dialog id="confirm-dialog" class="settings-dialog" aria-labelledby="confirm-heading" aria-describedby="confirm-text">
@@ -116,8 +130,8 @@
           <h1 id="confirm-heading"></h1>
           <p id="confirm-text"></p>
           <div class="settings-actions">
-            <button type="submit" value="cancel" autofocus data-i18n="cancel">Cancel</button>
-            <button type="submit" value="accept" id="confirm-action"></button>
+            <button type="submit" value="cancel" class="dialog-action-cancel" autofocus data-i18n="cancel">Cancel</button>
+            <button type="submit" value="accept" id="confirm-action" class="dialog-action-primary"></button>
           </div>
         </form>
       </dialog>

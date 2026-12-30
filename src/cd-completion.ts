@@ -14,6 +14,7 @@ export function cdCompletion(terminal: Terminal, send: (input: string) => void, 
   let ready = false, revision = 0, selected = 0, count = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let request: number | undefined;
+  let kind: 'cd' | 'cmd' | 'arg' = 'cd';
   let applying = false;
   let executeAfterApply = false;
   let applyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -49,24 +50,29 @@ export function cdCompletion(terminal: Terminal, send: (input: string) => void, 
       applying = false;
       executeAfterApply = false;
       if (execute) { ready = false; send('\r'); }
-    } else if (data.startsWith('cd;')) {
+    } else if (data.startsWith('cd;') || data.startsWith('cmd;') || data.startsWith('arg;')) {
       const valid = request === revision;
       request = undefined;
       if (queued) { queued = false; scheduleQuery(); }
-      if (!valid || !ready || !usable() || data.length > 400_000 || !data.slice(3)) return true;
+      const nextKind = data.startsWith('cd;') ? 'cd' : data.startsWith('arg;') ? 'arg' : 'cmd';
+      const payload = data.slice(nextKind.length + 1);
+      if (!valid || !ready || !usable() || data.length > 400_000 || !payload) return true;
       try {
-        const labels = data.slice(3).split(';').map(decodeURIComponent);
-        if (labels.length > 32 || labels.some(x => !x.endsWith('/') || /[\x00-\x1f\x7f]/.test(x))) return true;
+        const labels = payload.split(';').map(decodeURIComponent);
+        if (labels.length > 32 || labels.some(x => nextKind !== 'cd'
+          ? !/^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$/.test(x)
+          : !x.endsWith('/') || /[\x00-\x1f\x7f]/.test(x))) return true;
+        kind = nextKind;
         const cursor = terminal.textarea?.getBoundingClientRect();
         if (!cursor) return true;
-        menu.setAttribute('aria-label', t('directorySuggestions'));
+        menu.setAttribute('aria-label', t(kind === 'cd' ? 'directorySuggestions' : 'commandSuggestions'));
         menu.style.maxHeight = `${Math.max(48, Math.floor(innerHeight * 0.55))}px`;
         menu.style.fontFamily = terminal.options.fontFamily ?? 'monospace';
         menu.style.fontSize = `${terminal.options.fontSize ?? 14}px`;
         menu.replaceChildren(...labels.map(label => {
           const row = document.createElement('div');
           row.setAttribute('role', 'option');
-          const displayLabel = label.slice(0, -1) || label;
+          const displayLabel = kind === 'cd' ? label.slice(0, -1) || label : label;
           row.textContent = row.dataset.tooltip = displayLabel;
           return row;
         }));
@@ -115,7 +121,7 @@ export function cdCompletion(terminal: Terminal, send: (input: string) => void, 
         }
         if (event.key === 'Tab' || event.key === 'Enter') {
           dismiss(); applying = true;
-          executeAfterApply = event.key === 'Enter';
+          executeAfterApply = kind === 'cd' && event.key === 'Enter';
           applyTimer = setTimeout(() => {
             applying = false; executeAfterApply = false; ready = false;
           }, 2000);

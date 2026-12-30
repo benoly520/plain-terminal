@@ -7,6 +7,18 @@ import { cdCompletion } from './cd-completion';
 import { initSettings, t, terminalFontOptions, terminalTheme } from './settings';
 
 window.plainTerminal.onWindowShape(square => document.documentElement.classList.toggle('window-square', square));
+window.plainTerminal.onWindowState(maximized => {
+  document.documentElement.classList.toggle('window-maximized', maximized);
+  const button = document.querySelector<HTMLButtonElement>('[data-window-control="toggle-maximize"]');
+  if (button) {
+    const key = maximized ? 'restoreWindow' : 'maximize';
+    button.dataset.tooltip = t(key);
+    button.setAttribute('aria-label', t(key));
+  }
+});
+document.querySelectorAll<HTMLButtonElement>('[data-window-control]').forEach(button => {
+  button.addEventListener('click', () => window.plainTerminal.controlWindow(button.dataset.windowControl as 'minimize' | 'toggle-maximize' | 'close'));
+});
 
 installTooltips();
 
@@ -304,7 +316,7 @@ function installClipboardShortcuts(session: Session) {
 
 async function createSession(profile: Profile, distro?: string, cwd?: string) {
   const sessionId = id(); const fit = new FitAddon();
-  const terminal = new Terminal({ allowTransparency: true, cursorBlink: true, ...terminalFontOptions(), lineHeight: 1.25, scrollback: 10000, convertEol: false, theme: terminalTheme() });
+  const terminal = new Terminal({ allowTransparency: true, cursorBlink: true, ...terminalFontOptions(), lineHeight: 1.25, scrollback: 10000, overviewRuler: { width: 6 }, convertEol: false, theme: terminalTheme() });
   if (profile === 'wsl' && distro) {
     let lastDirectory: string | undefined;
     terminal.parser.registerOscHandler(7, data => {
